@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timeline Kegiatan | PIT</title>
+  <!-- Tailwind Play CDN: prototype / development only. No build step. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>if(window.tailwind)tailwind.config={prefix:'tw-',corePlugins:{preflight:false}};</script>
+  <link rel="stylesheet" href="assets/css/pit.css">
+  <link rel="stylesheet" href="assets/css/timeline.css">
+  <link rel="stylesheet" href="assets/css/direktori-tautan.css">
+  <link rel="stylesheet" href="assets/css/pusat-dokumen.css">
+  <link rel="stylesheet" href="assets/css/direktori-pejabat.css">
+  <script defer src="assets/js/layout.js"></script>
+  <script defer src="assets/js/core.js"></script>
+  <script defer src="assets/data/demo.js"></script>
+  <script defer src="assets/js/state.js"></script>
+  <script defer src="assets/js/components.js"></script>
+  <script defer src="assets/js/modules/timeline.js"></script>
+  <script defer src="assets/js/modules/direktori-tautan.js"></script>
+  <script defer src="assets/js/modules/pusat-dokumen.js"></script>
+  <script defer src="assets/js/modules/direktori-pejabat.js"></script>
+  <script defer src="assets/js/app.js"></script>
+</head>
+<body data-page="timeline">
+  <!-- Page content only; shared layout is mounted by layout.js. -->
+  <div id="pitContent">
+<div id="timelinePage">
+  <div class="tl-head">
+    <div><h1>Timeline Kegiatan</h1><p>Agenda dan tenggat waktu pelaporan · Data ilustrasi</p></div>
+    <div class="tl-head-actions"><span class="pill outline" id="tlRoleLabel">Akun Satker · Baca</span><button class="btn primary" id="tlAdd" hidden><svg class="ico sm" aria-hidden="true"><use href="#i-plus"/></svg> Tambah agenda</button></div>
+  </div>
+  <div class="tl-controls">
+    <div class="segment" role="group" aria-label="Tampilan Timeline">
+      <button type="button" class="active" data-tl-view="calendar" aria-pressed="true"><svg class="ico sm" aria-hidden="true"><use href="#i-calendar"/></svg> Kalender</button>
+      <button type="button" data-tl-view="list" aria-pressed="false"><svg class="ico sm" aria-hidden="true"><use href="#i-table"/></svg> Daftar</button>
+    </div>
+    <div class="tl-month"><button class="icon-btn" id="tlPrev" aria-label="Bulan sebelumnya"><svg class="ico sm"><use href="#i-left"/></svg></button><span class="tl-month-label" id="tlMonth"></span><button class="icon-btn" id="tlNext" aria-label="Bulan berikutnya"><svg class="ico sm"><use href="#i-chevron"/></svg></button><button class="btn outline sm" id="tlToday" title="Kembali ke bulan dan tanggal hari ini (WIB)">Hari ini</button></div>
+    <div class="tl-filters"><select class="input" id="tlCategory" aria-label="Kategori agenda"><option value="all">Semua kategori</option><option value="Pelaporan">Pelaporan</option><option value="Anggaran">Anggaran</option><option value="Agenda">Agenda</option><option value="Deadline">Deadline</option></select></div>
+  </div>
+  <div class="tl-layout">
+    <section class="tl-left" aria-label="Kalender atau daftar agenda">
+      <div id="tlCalendar" class="tl-calendar-scroll"></div>
+      <div id="tlList" class="card tl-list" hidden></div>
+      <div class="tl-legend"><strong>Keterangan:</strong><span><i class="tl-key tl-pelaporan"></i>Pelaporan</span><span><i class="tl-key tl-anggaran"></i>Anggaran</span><span><i class="tl-key tl-agenda"></i>Agenda</span><span><i class="tl-key tl-deadline"></i>Deadline</span><span>· <span id="tlTodayLabel"></span></span></div>
+    </section>
+    <aside class="card tl-right" aria-labelledby="tlUpcomingTitle">
+      <div class="card-title"><div><h3 id="tlUpcomingTitle">Tenggat Terdekat</h3><p class="card-desc">Agenda hari ini dan mendatang · WIB</p></div><span class="iconwrap"><svg class="ico"><use href="#i-clock"/></svg></span></div>
+      <div id="tlUpcoming"></div>
+      <div class="chart-meta"><span id="tlUpcomingMeta"></span><button class="btn ghost sm" id="tlUpcomingAll">Lihat daftar <svg class="ico sm"><use href="#i-chevron"/></svg></button></div>
+    </aside>
+  </div>
+  <footer class="footer"><span>Portal Informasi Terpadu · Ditjen Rehabilitasi Sosial</span><span>Prototype v1.0 · Seluruh data merupakan ilustrasi</span></footer>
+</div>
+
+  </div>
+  <noscript>Aktifkan JavaScript untuk menampilkan portal.</noscript>
+</body>
+</html>
