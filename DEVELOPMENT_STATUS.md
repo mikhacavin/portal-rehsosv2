@@ -26,3 +26,7 @@ Audit akhir menghapus akun contoh dari seeder default, menyamarkan kegagalan pen
 CP-04 adalah tahap modul bisnis setelah persetujuan pengguna. Data bisnis yang ditampilkan saat ini masih prototipe. Integrasi MyIntress, SIKS-CC, dan data anggaran berada di checkpoint modul masing-masing.
 
 Lihat [arsitektur](ARCHITECTURE.md), [design system](DESIGN_SYSTEM.md), dan [checklist deployment](DEPLOYMENT_CHECKLIST.md).
+
+## CP-08A-FRONTEND — Target dan Anggaran
+
+Implementasi frontend Explorer siap untuk tinjauan pengguna. Modul ini memakai fixture lokal dan impor sementara di memori tab. [Scope, verifikasi, dan kontrak adapter CP-08A](docs/CP-08A-FRONTEND.md).

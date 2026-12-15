@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Pit\Admin\RoleController;
 use App\Http\Controllers\Pit\AuthController;
+use App\Models\WorkUnit;
 use Illuminate\Support\Facades\Route;
 
 // Prototipe: middleware auth/policy diterapkan setelah backend selesai.
@@ -16,7 +17,12 @@ Route::prefix('pit')->name('pit.')->group(function () {
         Route::view('', 'pit.pages.dashboard', ['page' => 'dashboard', 'pageTitle' => 'Dashboard'])
             ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:dashboard.view'])
             ->name('dashboard');
-        Route::view('target-anggaran', 'pit.pages.target-anggaran', ['page' => 'performance', 'pageTitle' => 'Target dan Anggaran'])
+        Route::get('target-anggaran', fn () => view('pit.pages.target-anggaran', [
+            'page' => 'performance',
+            'pageTitle' => 'Target dan Anggaran',
+            'workUnits' => WorkUnit::query()->where('is_active', true)->orderBy('code')
+                ->get(['code', 'short_name', 'name', 'type']),
+        ]))
             ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:budgets.view'])
             ->name('target-anggaran');
         Route::view('timeline', 'pit.pages.timeline', ['page' => 'timeline', 'pageTitle' => 'Timeline'])

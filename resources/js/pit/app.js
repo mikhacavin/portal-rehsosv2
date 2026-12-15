@@ -7,10 +7,11 @@ import { LK, lkStoredView, renderLK, bindLK, lkDetail } from './modules/direktor
 import { DC, dcRender, dcBind, dcReadable, dcVisible, dcDetail } from './modules/pusat-dokumen.js';
 import { OC, ocRender, ocBind, ocDetail } from './modules/direktori-pejabat.js';
 import { renderDashboard, dashLoadBanners, dashBindBanner } from './modules/dashboard.js';
-import { renderTA, bindTA } from './modules/target-anggaran.js';
+
+let budgetExplorer;
 
 function renderCurrentPage(){
- if(PIT_PAGE==='performance')renderTA();
+ if(PIT_PAGE==='performance')budgetExplorer?.renderTA();
  if(PIT_PAGE==='timeline')renderTL();
  if(PIT_PAGE==='links')renderLK();
  if(PIT_PAGE==='docs')dcRender();
@@ -53,7 +54,12 @@ function pitRefreshClock(now=new Date()){
 
 async function pitInit(){
  await pitLoad();if(PIT_PAGE==='dashboard')await dashLoadBanners();
- render();syncSide();if(PIT_PAGE==='dashboard')dashBindBanner();if(PIT_PAGE==='performance')bindTA();bindTL();bindLK();dcBind();ocBind();
+ render();syncSide();if(PIT_PAGE==='dashboard')dashBindBanner();
+ if(PIT_PAGE==='performance'){
+  budgetExplorer=await import('./modules/target-anggaran.js');
+  budgetExplorer.bindTA();
+ }
+ bindTL();bindLK();dcBind();ocBind();
  const hash=new URLSearchParams(window.location.hash.slice(1)),detail=hash.get('detail');
  if(detail){
   if(PIT_PAGE==='timeline'){
