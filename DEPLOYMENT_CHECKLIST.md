@@ -47,3 +47,15 @@ Seeder default menyiapkan master satker dan katalog RBAC tanpa akun. Buat Super 
 - Gunakan backup panel yang mendukung SQLite atau perintah `.backup` pada klien `sqlite3` untuk mengambil snapshot database aktif. Simpan snapshot dan salinan `.env` secara privat. Verifikasi snapshot dengan `PRAGMA integrity_check` dan `PRAGMA foreign_key_check`. [Dokumentasi backup SQLite](https://www.sqlite.org/backup.html)
 - Saat restore, hentikan request dan proses penulis, amankan file lama, pulihkan snapshot dan `APP_KEY` yang sesuai, periksa ownership serta integritas, lalu jalankan smoke test.
 - Pantau error I/O dan lock SQLite melalui log privat. Uji beban sesuai kapasitas hosting sebelum memperluas pemakaian.
+
+## Instalasi staging dari clone
+
+Dari checkout baru branch `pit/cp-03-auth-rbac`, jalankan secara interaktif:
+
+```sh
+php scripts/setup-staging.php
+```
+
+Installer memakai Composer untuk memasang dependency PHP dari lockfile, membuat `.env` dari template staging dengan APP_KEY baru, dan menyalin template bersih ke `database/staging.sqlite`. Jawab prompt bootstrap Super Admin di akhir. Template Git berisi master satker dan RBAC tanpa akun atau sesi. Jalankan Laravel dengan konfigurasi `.env` normal, tanpa argumen `--env=staging` agar Laravel tidak memilih template Git.
+
+Buka `/pit/login`. Atur `APP_URL` ke URL hosting di `.env` bila diperlukan. Pada HTTPS, atur juga `SESSION_SECURE_COOKIE=true`. Git Pull dan installer mempertahankan `.env`, APP_KEY, dan SQLite runtime. Jika SQLite runtime sudah ada sementara `.env` hilang, pulihkan `.env` asli dari backup. Untuk migrasi staging berikutnya, gunakan `php artisan migrate --force` setelah backup SQLite runtime dan pengecekan target. Aset prebuilt di checkout dapat langsung dipakai tanpa Node.js.
