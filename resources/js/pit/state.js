@@ -13,6 +13,9 @@ function pitSetAccount(id) {
   if (selected) { account = selected; pitSessionSet('pit.multi.account', id); }
 }
 function pitSetUnread(){pitSessionSet('pit.multi.unread',JSON.stringify([...unread]))}
+function pitUnreadDelete(id){unread.delete(id);pitSetUnread()}
+function pitClearUnread(){unread.clear();pitSetUnread()}
+function pitReplaceUnread(ids){unread=new Set(ids);pitSetUnread()}
 let pitDBPromise;
 function pitDB(){
  if(!pitDBPromise)pitDBPromise=new Promise(resolve=>{
@@ -48,4 +51,4 @@ async function pitPersistEdit(){
 const days=s=>Math.round((date(s)-date(DATA.asOf))/86400000), until=s=>days(s)===0?'Hari ini':days(s)>0?'H-'+days(s):'Lewat tenggat', pct=(v,t)=>t>0?v/t*100:0, percent=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1})+'%', sorted=(rows)=>[...rows].sort((a,b)=>b.date.localeCompare(a.date)), upcoming=()=>DATA.agendas.filter(a=>days(a.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));
 
 
-export { account, unread, history, pitSessionGet, pitSetAccount, pitSetUnread, pitDB, pitLoad, pitSave, pitPersistEdit, days, until, pct, percent, sorted, upcoming };
+export { account, unread, history, pitSessionGet, pitSetAccount, pitSetUnread, pitUnreadDelete, pitClearUnread, pitReplaceUnread, pitDB, pitLoad, pitSave, pitPersistEdit, days, until, pct, percent, sorted, upcoming };

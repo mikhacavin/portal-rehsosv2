@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Services\Pit\AccessControl;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +22,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::define('pit.enter', function (?User $user) {
+            if (!$user) {
+                return false;
+            }
+
+            return app(AccessControl::class)->isEligible($user);
+        });
+
+        Gate::define('pit.permission', function (?User $user, string $permissionKey) {
+            if (!$user) {
+                return false;
+            }
+
+            return app(AccessControl::class)->allows($user, $permissionKey);
+        });
     }
 }

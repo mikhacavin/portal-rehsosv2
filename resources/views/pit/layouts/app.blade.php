@@ -7,7 +7,7 @@
     <title>{{ $pageTitle }} | Portal Informasi Terpadu</title>
     @vite(['resources/css/pit.css', 'resources/js/pit/app.js'])
 </head>
-<body data-page="{{ $page }}" data-asset-base="{{ asset('pit-assets') }}">
+<body data-page="{{ $page }}" data-asset-base="{{ asset('pit-assets') }}" data-user-role="{{ Auth::user()->role->slug ?? '' }}" data-user-name="{{ Auth::user()->name }}" data-user-initials="{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}" data-user-role-name="{{ Auth::user()->role->name ?? '' }}" data-work-unit-name="{{ Auth::user()->workUnit->name ?? '' }}">
     @include('pit.partials.icons')
     <div class="shell" id="shell">
         <div class="mobile-shade" id="mobileShade"></div>
