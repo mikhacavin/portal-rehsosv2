@@ -3,54 +3,54 @@
 #targetPage * {box-sizing: border-box}
 #targetPage button,#targetPage input,#targetPage select {font: inherit;color: inherit}
 #targetPage button,#targetPage select {cursor: pointer}
-#targetPage button:focus-visible,#targetPage input:focus-visible,#targetPage select:focus-visible,#targetPage [tabindex]:focus-visible {outline: 3px solid #8baec0;outline-offset: 2px}
+#targetPage button:focus-visible,#targetPage input:focus-visible,#targetPage select:focus-visible,#targetPage [tabindex]:focus-visible {outline: 2px solid var(--focus);outline-offset: 2px}
 #targetPage button {background: none;border: 0}
 #targetPage h1,#targetPage h2,#targetPage h3,#targetPage h4,#targetPage p {margin: 0}
-#targetPage h1 {font-size: 30px;letter-spacing: -1.1px;font-weight: 750}
-#targetPage h2 {font-size: 19px;letter-spacing: -.35px}
+#targetPage h1 {font-size: 26px;line-height: 1.3;letter-spacing: -.45px;font-weight: 650}
+#targetPage h2 {font-size: 16px;letter-spacing: -.15px;font-weight: 600}
 #targetPage h3 {font-size: 15px}
 #targetPage p {line-height: 1.55}
 #targetPage small {font-size: 12px;color: var(--muted);display: block}
 #targetPage svg {width: 18px;height: 18px;stroke: currentColor;fill: none;stroke-width: 1.7;stroke-linecap: round;stroke-linejoin: round;flex-shrink: 0}
-#targetPage label {display: grid;gap: 7px;font-size: 12px;color: #52675c;font-weight: 600}
-#targetPage select,#targetPage input:not([type=checkbox]):not([type=file]) {background: #fff;border: 1px solid #d8e1d7;border-radius: 8px;padding: 10px 12px;min-height: 40px;width: 100%;color: var(--ink);font-weight: 400}
+#targetPage label {display: grid;gap: 6px;font-size: 13px;color: var(--ink);font-weight: 500}
+#targetPage select,#targetPage input:not([type=checkbox]):not([type=radio]):not([type=file]) {background: #fff;border: 1px solid var(--border-strong);border-radius: 8px;padding: 10px 12px;min-height: 40px;width: 100%;color: var(--ink);font-weight: 400}
 #targetPage select:disabled,#targetPage input:disabled {background: #f0f2ef;color: #9a9e9a}
 #targetPage .icon-button {border: 1px solid var(--border);border-radius: 9px;width: 37px;height: 37px;display: grid;place-items: center;color: var(--muted);background: #fff}
 #targetPage .page-title {display: flex;justify-content: space-between;align-items: center;gap: 18px;margin-bottom: 23px}
 #targetPage .page-title p {margin-top: 4px;color: var(--muted)}
-#targetPage .btn {display: inline-flex;align-items: center;justify-content: center;gap: 7px;padding: 9px 13px;border-radius: 8px;background: white;border: 1px solid var(--border);font-weight: 650;white-space: nowrap;min-height: 39px}
-#targetPage .btn:hover {background: #f0f4f0}
+#targetPage .btn {display: inline-flex;align-items: center;justify-content: center;gap: 7px;padding: 7px 12px;border-radius: var(--radius-sm);background: white;border: 1px solid var(--border);font-size: 13px;font-weight: 600;white-space: nowrap;min-height: 36px}
+#targetPage .btn:hover {background: var(--surface-soft)}
 #targetPage .btn.primary {background: var(--primary);border-color: var(--primary);color: white}
-#targetPage .btn.primary:hover {background: #305940}
+#targetPage .btn.primary:hover {background: var(--primary-dark)}
 #targetPage .btn.small {font-size: 12px;padding: 5px 9px;min-height: 30px}
 #targetPage .btn:disabled {opacity: .45;cursor: not-allowed}
-#targetPage .filter-card {background: #fff;border: 1px solid var(--border);border-radius: 12px;padding: 14px 16px;box-shadow: var(--shadow)}
+#targetPage .filter-card {background: #fff;border: 1px solid var(--border);border-radius: var(--radius);padding: 12px 16px;box-shadow: var(--shadow)}
 #targetPage .filter-grid {display: grid;grid-template-columns: .72fr 1fr 1.36fr .86fr 1.1fr;gap: 11px}
 #targetPage .filter-end {display: flex;align-items: center;justify-content: space-between;gap: 12px;margin-top: 12px;padding-top: 10px;border-top: 1px solid #edf0ec;font-size: 12px;color: var(--muted)}
-#targetPage .badge {display: inline-flex;align-items: center;gap: 6px;border-radius: 20px;padding: 4px 9px;background: var(--soft);color: #315b44;font-size: 11px;font-weight: 650;white-space: nowrap}
+#targetPage .badge {display: inline-flex;align-items: center;gap: 6px;border-radius: 20px;padding: 3px 8px;background: var(--success-soft);color: var(--success);font-size: 11px;font-weight: 650;white-space: nowrap}
 #targetPage .badge.demo {background: white;border: 1px solid #cdd9cd;color: #65786a}
 #targetPage .badge i {background: #85a18a;width: 7px;height: 7px;border-radius: 50%}
 #targetPage .badge.blue {background: var(--blue-soft);color: #356078}
-#targetPage .badge.purple {background: var(--purple-soft);color: #70556e}
+#targetPage .badge.purple {background: var(--purple-soft);color: var(--attention-ink)}
 #targetPage .badge.red {background: var(--danger-soft);color: var(--danger)}
-#targetPage .badge.neutral {background: #edf0eb;color: #65736b}
+#targetPage .badge.neutral {background: var(--neutral-soft);color: var(--neutral)}
 #targetPage .tabs {display: flex;gap: 5px;border-bottom: 1px solid var(--border);margin: 20px 0;overflow: auto;scrollbar-width: thin}
-#targetPage .tabs button {white-space: nowrap;color: var(--muted);font-weight: 650;padding: 13px 12px;border-radius: 8px 8px 0 0;font-size: 13px}
+#targetPage .tabs button {white-space: nowrap;color: var(--muted);font-weight: 650;padding: 10px 12px;border-radius: var(--radius-sm) var(--radius-sm) 0 0;font-size: 13px}
 #targetPage .tabs button[aria-selected=true] {background: var(--primary);color: white}
 #targetPage .tabs button:not([aria-selected=true]):hover {background: var(--soft)}
 #targetPage .stack {display: grid;gap: 16px}
 #targetPage .grid4 {display: grid;grid-template-columns: repeat(4,minmax(0,1fr));gap: 13px}
 #targetPage .grid3 {display: grid;grid-template-columns: repeat(3,minmax(0,1fr));gap: 14px}
 #targetPage .grid2 {display: grid;grid-template-columns: repeat(2,minmax(0,1fr));gap: 15px}
-#targetPage .card,#targetPage .metric {background: white;border: 1px solid var(--border);border-radius: 13px;box-shadow: var(--shadow)}
-#targetPage .metric {padding: 16px 18px;min-height: 111px}
+#targetPage .card,#targetPage .metric {background: white;border: 1px solid var(--border);border-radius: var(--radius);box-shadow: var(--shadow)}
+#targetPage .metric {padding: 14px 16px;min-height: 96px}
 #targetPage .metric .label {font-size: 12px;color: var(--muted);font-weight: 650;display: flex;justify-content: space-between;align-items: center;gap: 5px}
-#targetPage .metric .value {font-size: 25px;font-weight: 750;letter-spacing: -.6px;margin: 8px 0 3px;line-height: 1.1;font-variant-numeric: tabular-nums}
+#targetPage .metric .value {font-size: 25px;font-weight: 650;letter-spacing: -.3px;margin: 8px 0 3px;line-height: 1.1;font-variant-numeric: tabular-nums lining-nums}
 #targetPage .metric small {font-size: 11px}
-#targetPage .metric .value.blue {color: #3b6279}
+#targetPage .metric .value.blue {color: var(--blue)}
 #targetPage .metric .value.red {color: var(--danger)}
-#targetPage .metric .value.purple {color: #765c78}
-#targetPage .card-head {display: flex;align-items: center;justify-content: space-between;gap: 14px;padding: 17px 19px}
+#targetPage .metric .value.purple {color: var(--attention-ink)}
+#targetPage .card-head {display: flex;align-items: center;justify-content: space-between;gap: 14px;padding: 14px 16px}
 #targetPage .title-icon {display: flex;align-items: center;gap: 11px}
 #targetPage .tile-icon {height: 34px;width: 34px;border-radius: 9px;background: var(--soft);display: grid;place-items: center;color: var(--primary);flex-shrink: 0}
 #targetPage .tile-icon.blue {background: var(--blue-soft);color: var(--blue)}
@@ -58,7 +58,7 @@
 #targetPage .card-head p,#targetPage .section-head p {font-size: 12px;color: var(--muted);margin-top: 3px}
 #targetPage .card-body {padding: 0 19px 18px}
 #targetPage .section-head {display: flex;justify-content: space-between;align-items: flex-start;gap: 8px;padding: 1px 0 2px}
-#targetPage .notice {display: flex;align-items: flex-start;gap: 9px;padding: 11px 13px;background: #f0f4ee;border: 1px solid #dce5da;border-radius: 9px;font-size: 12px;color: #53695b}
+#targetPage .notice {display: flex;align-items: flex-start;gap: 9px;padding: 11px 13px;background: var(--surface-soft);border: 1px solid var(--border);border-radius: 9px;font-size: 12px;color: #53695b}
 #targetPage .notice.warn {background: var(--purple-soft);border-color: #e5dbe8;color: #70576e}
 #targetPage .notice.error {background: var(--danger-soft);border-color: #f0c9ce;color: #8c3039}
 #targetPage .notice svg {width: 17px;height: 17px;margin-top: 1px}
@@ -67,7 +67,7 @@
 #targetPage .blue {color: var(--blue)}
 #targetPage .negative {color: var(--danger)}
 #targetPage .positive {color: #37694e}
-#targetPage .num {font-variant-numeric: tabular-nums;white-space: nowrap}
+#targetPage .num {font-variant-numeric: tabular-nums lining-nums;white-space: nowrap}
 #targetPage .tiny {font-size: 11px}
 #targetPage .nowrap {white-space: nowrap}
 #targetPage .strong {font-weight: 700}
@@ -79,16 +79,16 @@
 #targetPage .seg button {font-size: 12px;padding: 6px 10px;border-radius: 6px;color: var(--muted);font-weight: 650;white-space: nowrap}
 #targetPage .seg button.active {background: white;box-shadow: 0 1px 4px #24382f10;color: #325b43}
 #targetPage .table-scroll {overflow-x: auto;border-top: 1px solid var(--border)}
-#targetPage table {border-collapse: collapse;width: 100%;font-size: 12px;text-align: left}
-#targetPage th {padding: 10px 13px;background: #eef3ed;font-size: 11px;color: #52675b;white-space: nowrap;font-weight: 700;text-align: left}
-#targetPage td {padding: 12px 13px;border-bottom: 1px solid #e9eee8;vertical-align: middle}
+#targetPage table {border-collapse: collapse;width: 100%;font-size: 13px;line-height: 1.45;text-align: left}
+#targetPage th {padding: 9px 12px;background: var(--surface-soft);font-size: 12px;color: var(--heading);white-space: nowrap;font-weight: 700;text-align: left}
+#targetPage td {padding: 9px 12px;border-bottom: 1px solid var(--border);vertical-align: middle}
 #targetPage tr:last-child td {border-bottom: 0}
-#targetPage tbody tr:hover {background: #f9fbf8}
+#targetPage tbody tr:hover {background: var(--surface-soft)}
 #targetPage td:first-child,#targetPage th:first-child {padding-left: 19px}
 #targetPage td:last-child,#targetPage th:last-child {padding-right: 19px}
 #targetPage .table-foot {padding: 12px 19px;font-size: 12px;color: var(--muted);border-top: 1px solid var(--border);display: flex;justify-content: space-between;gap: 8px;align-items: center}
 #targetPage .tree-table {min-width: 850px}
-#targetPage .tree-table tr.group td {background: #fbfcf9}
+#targetPage .tree-table tr.group td {background: var(--surface)}
 #targetPage .tree-cell {display: flex;gap: 7px;align-items: center;min-width: 230px;max-width: 480px}
 #targetPage .tree-btn {padding: 3px;border-radius: 4px;color: var(--muted);display: grid;place-items: center;flex-shrink: 0}
 #targetPage .tree-btn:hover {background: var(--soft)}
@@ -121,7 +121,7 @@
 #targetPage .upload-kind.active {border-color: #6f987c;box-shadow: 0 0 0 1px #6f987c;background: #f2f7f1}
 #targetPage .upload-kind small {margin-top: 3px;font-size: 11px}
 #targetPage .upload-kind svg {margin-top: 2px;color: var(--primary)}
-#targetPage .drop {border: 1.5px dashed #b9cbbb;background: #f9fbf8;border-radius: 10px;text-align: center;padding: 23px 14px;display: grid;justify-items: center;gap: 9px}
+#targetPage .drop {border: 1.5px dashed #b9cbbb;background: var(--surface-soft);border-radius: 10px;text-align: center;padding: 23px 14px;display: grid;justify-items: center;gap: 9px}
 #targetPage .drop.drag {background: var(--soft)}
 #targetPage .drop>svg {width: 27px;height: 27px;color: var(--primary)}
 #targetPage .drop input {max-width: 100%;font-size: 12px}
@@ -138,7 +138,7 @@
 #targetPage .empty {text-align: center;padding: 35px 20px;color: var(--muted)}
 #targetPage .empty svg {display: block;margin: 0 auto 10px;width: 30px;height: 30px}
 #targetPage .main-footer {display: flex;justify-content: space-between;gap: 10px;color: var(--muted);font-size: 11px;margin: 22px 0 5px}
-#targetPage dialog {border: 1px solid var(--border);border-radius: 14px;max-width: min(850px,94vw);width: 760px;color: var(--ink);padding: 22px;box-shadow: 0 17px 55px #233d2f35;margin: auto;max-height: 90dvh}
+#targetPage dialog {border: 1px solid var(--border);border-radius: var(--radius-lg);max-width: min(850px,94vw);width: 760px;color: var(--ink);padding: 22px;box-shadow: var(--shadow-pop);margin: auto;max-height: 90dvh}
 #targetPage dialog::backdrop {background: #20392b52}
 #targetPage #taToast {position: fixed;bottom: 18px;right: 18px;background: #294d39;color: white;padding: 12px 18px;border-radius: 9px;z-index: 99;box-shadow: var(--shadow);display: none;max-width: 360px}
 #targetPage #taToast.show {display: block}
@@ -205,3 +205,74 @@
     #targetPage .history-strip .btn {margin-left: 0;}
     #targetPage dialog {padding: 14px;}
 }
+
+#targetPage .filter-grid {grid-template-columns: repeat(auto-fit, minmax(142px, 1fr))}
+#targetPage #taScopePicker {position: relative;min-width: 0;display: grid;align-content: end}
+#targetPage #taScopeSummary {cursor: pointer;border: 1px solid var(--border-strong);border-radius: 8px;padding: 10px 12px;min-height: 41px;font-size: 13px;overflow: hidden;text-overflow: ellipsis;white-space: nowrap}
+#targetPage #taScopePicker::before {content: "Satuan kerja";display: block;margin-bottom: 7px;color: #52675c;font-size: 12px;font-weight: 600}
+#targetPage .scope-options {position: absolute;z-index: 5;background: white;padding: 12px;top: 100%;left: 0;width: min(290px, 72vw);border: 1px solid var(--border);border-radius: var(--radius);box-shadow: var(--shadow-pop)}
+#targetPage #taScope {display: grid;gap: 8px;max-height: 250px;overflow: auto;margin-top: 9px}
+#targetPage .inline-check {display: inline-flex;align-items: center;gap: 5px}
+#targetPage .filter-actions {display: flex;align-items: center;justify-content: flex-end;gap: 8px;flex-wrap: wrap}
+#targetPage .composition {display: grid;justify-items: center;gap: 14px}
+#targetPage .composition .table-scroll {width: 100%}
+#targetPage .composition button i {display: inline-block;width: 8px;height: 8px;border-radius: 50%;margin-right: 6px}
+#targetPage .budget-donut {width: 125px;aspect-ratio: 1;border-radius: 50%;background: conic-gradient(var(--segments));display: grid;place-items: center}
+#targetPage .budget-donut::after {content: "";width: 69%;aspect-ratio: 1;border-radius: 50%;background: white}
+#targetPage .budget-trend {display: block;width: 100%;height: 125px;padding: 0 12px;color: #3e6e56}
+#targetPage .budget-trend .axis {stroke: #d8e1d7}
+#targetPage .budget-trend .trend-line {stroke-width: 2}
+#targetPage .budget-trend circle {fill: white}
+@media (max-width: 600px) {
+    #targetPage .filter-end {align-items: flex-start;flex-direction: column}
+    #targetPage .filter-actions {justify-content: flex-start}
+    #targetPage #taScopePicker:nth-child(even) .scope-options {right: 0;left: auto}
+}
+#targetPage .explorer-filters {margin: 0 19px 14px;font-size: 13px}
+#targetPage .explorer-filters summary {cursor: pointer;color: var(--primary);font-weight: 650}
+#targetPage .explorer-filters > div {display: grid;grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));gap: 8px;margin-top: 10px}
+
+#targetPage .budget-import-fields {display: grid;grid-template-columns: repeat(auto-fit,minmax(215px,1fr));gap: 14px}
+#targetPage textarea {border: 1px solid var(--border-strong);border-radius: 8px;padding: 10px 12px;width: 100%;font: inherit}
+#targetPage ul.notice {display: grid;padding-inline-start: 30px}
+#targetPage .budget-import-fields input[type=file] {min-height: 40px;max-width: 100%}
+
+#targetPage .budget-upload {display:grid;gap:20px}
+#targetPage .budget-upload [hidden] {display:none !important}
+#targetPage .budget-source-group {min-width:0;border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:10px}
+#targetPage .budget-source-group legend {font-size:13px;font-weight:700;margin-bottom:10px}
+#targetPage .budget-source-tile {display:flex;align-items:flex-start;gap:8px;padding:12px;border:1px solid var(--border);border-radius:9px;cursor:pointer;background:white}
+#targetPage .budget-source-tile:has(input:checked) {background:#f0f6f1;border-color:#73a28a}
+#targetPage .budget-source-tile input[type=radio] {width:16px;height:16px;flex:0 0 16px;accent-color:var(--primary);margin:3px 0 0}
+#targetPage .budget-source-tile b {font-size:14px;color:var(--ink)}
+#targetPage .budget-source-tile small {margin-top:3px}
+#targetPage .budget-file-section {display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+#targetPage .budget-file-field input {padding:8px;background:#f7faf7;border:1px dashed #a7b9aa;border-radius:8px}
+#targetPage .budget-file-actions {display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+#targetPage .budget-templates {display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+#targetPage .budget-upload .dialog-actions {margin-top:0;padding-top:10px;border-top:1px solid var(--border)}
+@media (max-width:600px) {
+    #targetPage .budget-file-actions {grid-template-columns:1fr}
+}
+
+#targetPage .account-comparison .card > .notice {margin: 0 19px 14px}
+#targetPage .account-comparison-scroll {max-height: 68vh}
+#targetPage .account-comparison-scroll thead th {position: sticky;top: 0;z-index: 1}
+#targetPage .account-comparison .tree-table {min-width: 1020px}
+#targetPage .account-comparison .tree-cell {min-width: 240px}
+#targetPage .account-comparison .account-depth-0 td {background: var(--surface-soft)}
+#targetPage .account-comparison .account-depth-6 td,
+#targetPage .account-comparison .account-depth-7 td {background: var(--surface-soft)}
+#targetPage .account-comparison .account-item td {background: #fff;color: var(--muted)}
+#targetPage .account-comparison .account-notes {min-width: 125px}
+#targetPage .account-comparison .account-tree-spacer {width: 19px;flex-shrink: 0}
+#targetPage .account-comparison .account-source-detail td {background: var(--blue-soft);color: var(--blue)}
+
+#targetPage .batch-removal {border-top: 1px solid var(--border);padding-top: var(--space-3)}
+#targetPage .batch-removal summary {cursor: pointer;color: var(--danger);font-size: 13px;font-weight: 600}
+#targetPage .batch-removal form {display: grid;gap: var(--space-2);margin-top: var(--space-3);max-width: 540px}
+#targetPage .batch-removal .dialog-actions {margin-top: 0;justify-content: flex-start}
+
+#targetPage .metric-absorption {margin-top: 8px}
+#targetPage .metric-absorption .progress-inline .progress {width: 100%;min-width: 0}
+#targetPage .metric-absorption .progress-inline {min-width: 0}

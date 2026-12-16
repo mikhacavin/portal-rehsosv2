@@ -288,20 +288,31 @@ const roKey = (row) => JSON.stringify([
     row.kro,
     row.ro
 ]);
-function createFixture(master = []) {
+function createFixture(master = [], { portal = false } = {}) {
     const catalog = new Map(master.map((unit) => [String(unit.code), unit]));
     const mappedUnits = units.map((unit) => {
         const owner = catalog.get(owners[unit.id]);
         return {
             ...unit,
+            ownerId: owner?.id ?? null,
             ownerCode: owner?.code ?? null,
             ownerName: owner?.short_name || owner?.name || null,
             name: owner && !["Sekretariat", "Direktorat"].includes(unit.type) ? owner.short_name || owner.name : unit.name
         };
     });
+    const activeUnits = portal ? mappedUnits.filter((unit) => unit.ownerCode) : mappedUnits;
+    const emptyUnits = portal ? master.filter((owner) => !activeUnits.some((unit) => unit.ownerCode === owner.code)) : [];
     const d = {
         schemaVersion: 1,
-        units: mappedUnits,
+        workUnits: master,
+        units: [...activeUnits, ...emptyUnits.map((owner) => ({
+            id: String(owner.code),
+            ownerId: owner.id,
+            ownerCode: owner.code,
+            ownerName: owner.short_name || owner.name,
+            name: owner.short_name || owner.name,
+            type: owner.type === "sentra_terpadu" ? "Sentra Terpadu" : owner.type === "sentra" ? "Sentra" : owner.type
+        }))],
         allocations: [],
         realizations: [],
         outputs: [],
@@ -310,8 +321,8 @@ function createFixture(master = []) {
         batches: [],
         documents: []
     };
-    for (const year of [2025, 2026]) for (const u of mappedUnits) {
-        const base = u.scale * 1e9 * (year === 2025 ? .91 : 1);
+    for (const year of [2025, 2026]) for (const u of activeUnits) {
+        const base = (portal && u.id === "U10" ? 0 : u.scale) * 1e9 * (year === 2025 ? .91 : 1);
         for (let j = 0; j < revisions.length; j++) {
             const [date, label, reason, factor, b] = revisions[j];
             const rows = lines.map((l, i) => {
@@ -340,7 +351,7 @@ function createFixture(master = []) {
                 rows
             });
         }
-        for (let m = 1; m <= (year === 2025 ? 12 : 11); m++) {
+        for (let m = 1; m <= (year === 2025 ? 12 : portal && u.id === "U08" ? 8 : 11); m++) {
             const cutoff = endMonth(year, m), a = latest(d.allocations, year, u.id, cutoff);
             const rows = a.rows.map((r, i) => {
                 const opening = latest(d.allocations, year, u.id, `${year}-01-01`).rows[i].pagu;
@@ -354,7 +365,7 @@ function createFixture(master = []) {
                     lock: r.lock
                 };
             });
-            d.realizations.push({
+            if (!(portal && year === 2026 && u.id === "U09")) d.realizations.push({
                 id: `${year}-${u.id}-fa-${m}`,
                 year,
                 unit: u.id,
@@ -364,7 +375,7 @@ function createFixture(master = []) {
                 rows
             });
             const target = Math.round(u.scale * 25);
-            d.outputs.push({
+            if (!(portal && year === 2026 && u.id === "U10")) d.outputs.push({
                 targetVersion: a.label,
                 id: `${year}-${u.id}-output-${m}`,
                 year,
@@ -420,8 +431,34 @@ function createFixture(master = []) {
             });
         }
     }
+    if (portal) {
+        for (const [unit, kind, status, feedback] of [
+            ["U09", "fa", "Menunggu Validasi", "Pemeriksaan rekonsiliasi dijadwalkan."],
+            ["U10", "output", "Perlu Perbaikan", "Satuan volume perlu dikonfirmasi."]
+        ]) {
+            if (activeUnits.some((row) => row.id === unit)) d.batches.push({
+                id: "fixture-" + unit, unit, kind, year: 2026, date: "2026-11-30",
+                file: "SIMULASI-" + kind + ".csv", rows: null, status, issues: [feedback]
+            });
+        }
+    }
     return d;
 }
+function createPublished(master, datasets) {
+    return {
+        ...datasets,
+        workUnits: master,
+        units: master.map((unit) => ({
+            id: unit.code,
+            ownerId: unit.id,
+            ownerCode: unit.code,
+            ownerName: unit.short_name || unit.name,
+            name: unit.short_name || unit.name,
+            type: unit.type
+        }))
+    };
+}
+
 const byVersion = (a, b) => a.date.localeCompare(b.date) || (a.revisionNo ?? 0) - (b.revisionNo ?? 0);
 const latest = (list, year, unit, cutoff, extra = () => true) => list.filter((x) => x.year === year && x.unit === unit && x.date <= cutoff && extra(x)).sort(byVersion).at(-1) ?? null;
 const revisionsAt = (d, year, unit, cutoff) => d.allocations.filter((x) => x.year === year && x.unit === unit && x.date <= cutoff && x.status === "published").sort(byVersion);
@@ -435,18 +472,25 @@ const sum = (arr, key) => {
     return total <= BigInt(Number.MAX_SAFE_INTEGER) && total >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(total) : null;
 };
 const allOrNull = (rows, key) => rows.length && rows.every((x) => x[key] !== null && x[key] !== undefined) ? sum(rows, key) : null;
-function reconcile(d, year, scope, cutoff, basis = "SP2D", type = "all") {
-    const selected = d.units.filter((u) => (scope === "all" || scope === u.id) && (type === "all" || type === u.type));
-    let rows = [], coverage = [];
+function reconcile(d, year, scope, cutoff, basis = "SP2D", type = "all", reporting = {}) {
+    const { financial = cutoff, output = cutoff, exactFinancial = false, exactOutput = false } = reporting;
+    const selected = d.units.filter((u) => (scope === "all" || scope === u.id || (Array.isArray(scope) && scope.includes(u.id))) && (type === "all" || type === u.type));
+    const published = (snapshot) => snapshot.status === undefined || snapshot.status === "published";
+    const rows = [], coverage = [], accountReports = [];
     for (const u of selected) {
         const a = latest(d.allocations, year, u.id, cutoff, (x) => x.status === "published");
         const initial = opening(d, year, u.id, cutoff);
-        const f = latest(d.realizations, year, u.id, cutoff, (x) => x.basis === basis);
-        const o = latest(d.outputs, year, u.id, cutoff);
-        const p = latest(d.plans, year, u.id, cutoff);
+        const f = latest(d.realizations, year, u.id, financial, (x) => published(x) && x.basis === basis && (!exactFinancial || x.date === financial));
+        const o = latest(d.outputs, year, u.id, output, (x) => published(x) && (!exactOutput || x.date === output));
+        const p = latest(d.plans, year, u.id, financial, published);
         const initialMap = new Map((initial?.rows || []).map((x) => [x.key, x]));
         const am = new Map((a?.rows || []).map((x) => [x.key, x]));
-        const fm = new Map((f?.rows || []).map((x) => [x.key, x]));
+        const accountGrain = f?.grain === "account";
+        const financialItems = accountGrain ? [] : (f?.rows || []);
+        const fm = new Map(financialItems.map((x) => [x.key, x]));
+        if (accountGrain) {
+            for (const row of f.rows) accountReports.push({ ...row, unit: u.id, unitName: u.name, date: f.date });
+        }
         const allIds = new Set([
             ...am.keys(),
             ...initialMap.keys(),
@@ -459,7 +503,7 @@ function reconcile(d, year, scope, cutoff, basis = "SP2D", type = "all") {
             fa: f,
             outputs: o,
             plan: p,
-            unmatched: (f?.rows || []).filter((x) => !am.has(x.key)).length
+            unmatched: financialItems.filter((x) => !am.has(x.key)).length
         });
         for (const id of allIds) {
             const ar = am.get(id), ir = initialMap.get(id), fr = fm.get(id), desc = ar || ir || fr;
@@ -542,11 +586,12 @@ function reconcile(d, year, scope, cutoff, basis = "SP2D", type = "all") {
     return {
         rows,
         coverage,
+        accountReports,
         totals,
         selected,
         outputs,
         planned,
-        pm: coverage.map((x) => latest(d.pm, year, x.unit.id, cutoff)).filter(Boolean)
+        pm: coverage.map((x) => latest(d.pm, year, x.unit.id, output, (snapshot) => !exactOutput || snapshot.date === output)).filter(Boolean)
     };
 }
 const schemas = {
@@ -679,6 +724,7 @@ function normalize(kind, rows, d, meta) {
         ...schema.numeric,
         "year",
         "unit",
+        "satker_code",
         "date",
         ...kind === "fa" ? ["basis", "cumulative"] : []
     ]);
@@ -709,6 +755,9 @@ function normalize(kind, rows, d, meta) {
         ]) {
             if (!Object.hasOwn(source, field)) continue;
             if (String(source[field]) !== String(meta[field] ?? "")) throw Error("Baris " + (i + 1) + ": metadata " + field + " berbeda dari pilihan impor.");
+        }
+        if (Object.hasOwn(source, "satker_code") && String(source.satker_code) !== d.units.find((unit) => unit.id === meta.unit)?.ownerCode) {
+            throw Error("Baris " + (i + 1) + ": kode satker berbeda dari tujuan impor.");
         }
         for (const key of schema.numeric) {
             const raw = source[key];
@@ -808,4 +857,4 @@ function csv(rows, keys) {
     };
     return "﻿" + [keys.map(encode).join(","), ...rows.map((row) => keys.map((key) => encode(row[key])).join(","))].join("\r\n");
 }
-export { units, lines, months, endMonth, createFixture, latest, sum, allOrNull, reconcile, schemas, parseCSV, matrixToRows, normalize, validateImport, publish, stableLineKey, revisionsAt, csv };
+export { units, lines, months, endMonth, createFixture, createPublished, latest, sum, allOrNull, reconcile, schemas, parseCSV, matrixToRows, normalize, validateImport, publish, stableLineKey, revisionsAt, csv };

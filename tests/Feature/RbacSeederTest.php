@@ -30,11 +30,11 @@ class RbacSeederTest extends TestCase
         $this->assertSame(28, Permission::pluck('key')->unique()->count());
     }
 
-    public function test_seeder_produces_sixty_six_permission_assignments(): void
+    public function test_seeder_produces_sixty_seven_permission_assignments(): void
     {
         $this->seed(RbacSeeder::class);
 
-        $this->assertSame(66, Role::first()->permissions()->count()
+        $this->assertSame(67, Role::first()->permissions()->count()
             + Role::where('slug', 'admin_pp')->first()->permissions()->count()
             + Role::where('slug', 'pusat')->first()->permissions()->count()
             + Role::where('slug', 'satker')->first()->permissions()->count());
@@ -64,7 +64,7 @@ class RbacSeederTest extends TestCase
         $this->assertNotContains('work_units.manage', $adminKeys);
     }
 
-    public function test_pusat_and_satker_each_have_eight_read_only_permissions(): void
+    public function test_satker_has_the_default_upload_grant_in_addition_to_read_permissions(): void
     {
         $this->seed(RbacSeeder::class);
 
@@ -81,8 +81,10 @@ class RbacSeederTest extends TestCase
 
         foreach (['pusat', 'satker'] as $slug) {
             $role = Role::where('slug', $slug)->first();
-            $this->assertSame(8, $role->permissions()->count());
-            $this->assertSame($expected, $role->permissions->pluck('key')->sort()->values()->toArray());
+            $expectedForRole = $slug === 'satker' ? [...$expected, 'budgets.import'] : $expected;
+            sort($expectedForRole);
+            $this->assertSame(count($expectedForRole), $role->permissions()->count());
+            $this->assertSame($expectedForRole, $role->permissions->pluck('key')->sort()->values()->toArray());
         }
     }
 
@@ -110,7 +112,7 @@ class RbacSeederTest extends TestCase
 
         $this->assertSame(4, Role::count());
         $this->assertSame(28, Permission::count());
-        $this->assertSame(66, $this->countPermissionAssignments());
+        $this->assertSame(67, $this->countPermissionAssignments());
     }
 
     public function test_seeder_does_not_overwrite_changed_role_name_and_status(): void
@@ -175,6 +177,7 @@ class RbacSeederTest extends TestCase
         foreach (Role::all() as $role) {
             $total += $role->permissions()->count();
         }
+
         return $total;
     }
 }

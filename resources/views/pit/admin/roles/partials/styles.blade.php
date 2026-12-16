@@ -1,25 +1,25 @@
 <style>
-#pit-roles{--pr-ink:#24382f;--pr-muted:#68756e;--pr-border:#e0e6de;--pr-primary:#416f58;--pr-dark:#315741;--pr-soft:#f1f5ef;--pr-green:#e4eee5;--pr-danger:#a14b54;color:var(--pr-ink);min-width:0;max-width:100%}
+#pit-roles{--pr-ink:var(--ink);--pr-muted:var(--muted);--pr-border:var(--border);--pr-primary:var(--primary);--pr-dark:var(--primary-dark);--pr-soft:var(--surface-soft);--pr-green:var(--primary-soft);--pr-danger:var(--danger);color:var(--pr-ink);min-width:0;max-width:100%}
 #pit-roles *,#pit-roles *::before,#pit-roles *::after{box-sizing:border-box}
 #pit-roles .pr-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}
-#pit-roles .pr-title{font-size:clamp(24px,3vw,32px);font-weight:750;line-height:1.2;letter-spacing:-.9px;margin:0 0 7px}
+#pit-roles .pr-title{font-size: clamp(24px, 3vw, 26px);font-weight: 650;line-height:1.2;letter-spacing: -.45px;margin:0 0 7px}
 #pit-roles .pr-sub{font-size:14px;color:var(--pr-muted);margin:0}
 #pit-roles .pr-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;color:var(--pr-muted);font:inherit;font-size:13px;font-weight:650;border:1px solid var(--pr-border);border-radius:8px;background:white;white-space:nowrap;text-decoration:none;cursor:pointer;width:auto;box-shadow:none}
-#pit-roles .pr-btn:hover:not(:disabled){color:var(--pr-ink);background:var(--pr-soft);border-color:#c9d5cc}
+#pit-roles .pr-btn:hover:not(:disabled){color:var(--pr-ink);background:var(--pr-soft);border-color:var(--border-strong)}
 #pit-roles .pr-btn-primary{background:var(--pr-primary);border-color:var(--pr-primary);color:white}
 #pit-roles .pr-btn-primary:hover:not(:disabled){background:var(--pr-dark);color:white}
-#pit-roles .pr-btn-danger{background:#f8ecee;border-color:#e6c5ca;color:#a14b54}
+#pit-roles .pr-btn-danger{background:#f8ecee;border-color:#e6c5ca;color:var(--danger)}
 #pit-roles .pr-btn-small{min-height:29px;gap:5px;padding:4px 8px;font-size:12px;color:var(--pr-primary)}
 #pit-roles .pr-btn:disabled{opacity:.5;cursor:not-allowed}
 #pit-roles .pr-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 #pit-roles .pr-icon{width:17px;height:17px;display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pit-roles .pr-btn-small .pr-icon{width:14px;height:14px}
-#pit-roles .pr-card{background:#fff;border:1px solid var(--pr-border);border-radius:14px;box-shadow:0 2px 8px #253b2b08;overflow:hidden;min-width:0}
+#pit-roles .pr-card{background:#fff;border:1px solid var(--pr-border);border-radius: var(--radius);box-shadow: var(--shadow);overflow:hidden;min-width:0}
 #pit-roles .pr-filters{padding:20px;display:grid;grid-template-columns:minmax(170px,1.75fr) minmax(130px,1fr) minmax(130px,.9fr) auto;gap:12px;align-items:end;border-bottom:1px solid var(--pr-border)}
 #pit-roles .pr-field{min-width:0}
-#pit-roles .pr-label{display:block;font-size:12px;font-weight:650;color:#52645a;margin-bottom:7px}
-#pit-roles .pr-control{width:100%;min-width:0;height:40px;color:var(--pr-ink);font:inherit;font-size:13px;padding:0 12px;background:#fff;border:1px solid #d9e2d9;border-radius:8px;box-shadow:none}
-#pit-roles .pr-control:focus,#pit-roles .pr-btn:focus-visible,#pit-roles input[type=checkbox]:focus-visible{outline:2px solid #a9c1ae;outline-offset:2px}
+#pit-roles .pr-label{display:block;font-size: 13px;font-weight:650;color:#52645a;margin-bottom:7px}
+#pit-roles .pr-control{width:100%;min-width:0;height:40px;color:var(--pr-ink);font:inherit;font-size:13px;padding:0 12px;background:#fff;border:1px solid var(--border-strong);border-radius:8px;box-shadow:none}
+#pit-roles .pr-control:focus,#pit-roles .pr-btn:focus-visible,#pit-roles input[type=checkbox]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #pit-roles .pr-search{position:relative}
 #pit-roles .pr-search .pr-control{padding-left:34px}
 #pit-roles .pr-search .pr-icon{position:absolute;left:11px;top:12px;width:16px;height:16px;color:var(--pr-muted);pointer-events:none}
@@ -28,8 +28,8 @@
 #pit-roles .pr-count{font-size:12px;color:var(--pr-muted);font-weight:600}
 #pit-roles .pr-scroll{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
 #pit-roles .pr-table{border-collapse:collapse;width:100%;text-align:left;margin:0}
-#pit-roles .pr-table th{background:var(--pr-soft);color:#52645a;font-size:11px;font-weight:700;letter-spacing:.22px;padding:11px 16px;border-top:1px solid var(--pr-border);white-space:nowrap;text-align:left}
-#pit-roles .pr-table td{padding:16px;border-bottom:1px solid var(--pr-border);font-size:13px;vertical-align:middle;line-height:1.5}
+#pit-roles .pr-table th{background:var(--pr-soft);color:#52645a;font-size: 12px;font-weight:700;letter-spacing:.22px;padding:11px 16px;border-top:1px solid var(--pr-border);white-space:nowrap;text-align:left}
+#pit-roles .pr-table td{padding: 10px 16px;border-bottom:1px solid var(--pr-border);font-size:13px;vertical-align:middle;line-height:1.5}
 #pit-roles .pr-table tr:last-child td{border-bottom:0}
 #pit-roles .pr-list-table{min-width:795px}
 #pit-roles .pr-list-table th:first-child,#pit-roles .pr-list-table td:first-child{padding-left:20px}
@@ -47,13 +47,13 @@
 #pit-roles .pr-status{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:650;padding:4px 9px;border-radius:99px;background:var(--pr-green);color:var(--pr-dark);white-space:nowrap}
 #pit-roles .pr-status-off{background:#eef0ec;color:#69716a}
 #pit-roles .pr-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
-#pit-roles .pr-num{font-weight:700;font-variant-numeric:tabular-nums}
+#pit-roles .pr-num{font-weight:700;font-variant-numeric:tabular-nums lining-nums}
 #pit-roles .pr-foot{padding:15px 20px;border-top:1px solid var(--pr-border);color:var(--pr-muted);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 #pit-roles .pr-hint{color:var(--pr-muted);font-size:12px;line-height:1.55}
 #pit-roles .pr-note{display:flex;align-items:flex-start;gap:9px;background:var(--pr-soft);border:1px solid var(--pr-border);padding:13px 15px;color:#52645a;font-size:13px;border-radius:9px;line-height:1.55}
 #pit-roles .pr-note .pr-icon{margin-top:1px}
 #pit-roles .pr-notice{padding:12px 16px;border-radius:9px;border:1px solid #c9d9cb;background:#edf5ed;color:var(--pr-dark);font-size:13px;margin-bottom:16px}
-#pit-roles .pr-error{background:#f8ecee;color:#a14b54;border-color:#ebcbd0}
+#pit-roles .pr-error{background:#f8ecee;color:var(--danger);border-color:#ebcbd0}
 #pit-roles .pr-error ul{margin:5px 0 0;padding-left:20px}
 #pit-roles .pr-list-note{margin-top:17px;display:flex;align-items:center;gap:9px;color:var(--pr-muted);font-size:12px}
 #pit-roles .pr-back{display:inline-flex;align-items:center;gap:8px;color:var(--pr-muted);text-decoration:none;font-size:13px;font-weight:650;margin-bottom:17px}

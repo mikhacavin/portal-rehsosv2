@@ -18,7 +18,7 @@ class PitProductionReadinessTest extends TestCase
 
         $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseCount('permissions', 28);
-        $this->assertDatabaseCount('permission_role', 66);
+        $this->assertDatabaseCount('permission_role', 67);
         $this->assertDatabaseHas('roles', ['slug' => 'super_admin', 'is_system' => true, 'is_active' => true]);
         $this->assertDatabaseHas('work_units', ['code' => '690558', 'is_active' => true]);
         $this->assertDatabaseCount('users', 0);

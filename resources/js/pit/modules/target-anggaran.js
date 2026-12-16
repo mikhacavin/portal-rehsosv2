@@ -1,9 +1,10 @@
+import { accountTotals, compareAccounts } from "../budget/account-comparison.js";
 import * as B from "../budget/model.js";
-import { readXlsx } from "../budget/xlsx.js";
+import { executiveTotals, monthlyTrend, workUnitMonitoring } from "../budget/monitoring.js";
 let renderPage;
 export function bindTA() {
     const root = document.getElementById("targetPage");
-    if (root && !renderPage) renderPage = createExplorer(root);
+    if (root?.querySelector("[data-budget-units]") && !renderPage) renderPage = createExplorer(root);
 }
 export function renderTA() {
     renderPage?.();
@@ -11,34 +12,59 @@ export function renderTA() {
 function createExplorer(root) {
     const $ = (id) => root.querySelector("#" + id);
     const canImport = root.dataset.import === "1", canDownload = root.dataset.download === "1";
-    const D = B.createFixture(JSON.parse(root.querySelector("[data-budget-units]").textContent));
+    const simulation = root.dataset.simulation === "1";
+    const central = root.dataset.central === "1";
+    const home = root.dataset.homeUnit;
+    const master = JSON.parse(root.querySelector("[data-budget-units]").textContent);
+    const loadedYear = Number(root.dataset.year);
+    const years = simulation ? [2026, 2025] : JSON.parse(root.querySelector("[data-budget-years]").textContent);
+    const financialYears = JSON.parse(root.querySelector("[data-budget-financial-years]").textContent);
+    const D = simulation ? B.createFixture(master, { portal: true }) :
+        B.createPublished(master, JSON.parse(root.querySelector("[data-budget-snapshots]").textContent));
+    const importLink = (label) => canImport ? '<a class="btn small" href="' + root.dataset.importUrl + '">' + label + '</a>' : "";
+    const params = new URLSearchParams(location.search);
+    const bases = [...new Set(D.realizations.map((entry) => entry.basis))];
+    if (!bases.length || simulation) bases.push("SP2D", "Akrual");
+    if (!simulation && D.allocations.length) bases.push("FA Detail");
+    const basisOptions = [...new Set(bases)];
+    const defaultBasis = D.realizations.some((entry) => entry.basis === "FA Detail") ||
+        (!simulation && !D.realizations.length && D.allocations.length) ? "FA Detail" : basisOptions[0];
+    const period = (key) => /^(?:[0-9]|1[0-2])$/.test(params.get(key) ?? "") ? Number(params.get(key)) : 0;
+    const defaultScope = () => home ? [home] : [];
     const state = {
-        tab: "overview",
-        year: 2026,
-        type: "all",
-        unit: "all",
-        month: 11,
-        version: "asof",
-        basis: "SP2D",
+        tab: params.get("tab") || "overview",
+        year: simulation && years.includes(Number(params.get("ta"))) ? Number(params.get("ta")) : simulation ? years[0] : loadedYear,
+        type: params.get("jenis") || "all",
+        satkers: params.has("satker") ? (params.get("satker") === "all" ? [] : params.get("satker").split(",")) : defaultScope(),
+        month: period("fa"),
+        outputMonth: period("output"),
+        version: params.get("revisi") || "asof",
+        aligned: params.get("selaras") === "1",
+        exact: params.get("cutoff") === "1",
+        monitorQuery: "",
+        monitorPage: 1,
+        monitorSort: "code",
+        maxAge: 45,
+        basis: basisOptions.includes(params.get("basis")) ? params.get("basis") : defaultBasis,
         view: "all",
         query: "",
         account: "all",
+        dimensions: {},
         level: 0,
-        expanded: new Map(),
-        kind: "allocation",
-        pending: null,
-        importMeta: null
+        expanded: new Map()
     };
-    let toastTimer, selection = 0;
-    const files = new Map(), tabs = [
+    let toastTimer;
+    const tabs = [
         ["overview", "Ikhtisar"],
         ["pm", "Capaian PM"],
         ["budget", "Realisasi Anggaran"],
         ["history", "Riwayat Pagu"],
-        ["detail", "Rincian Anggaran"],
+        ["detail", "Budget Explorer"],
         ["output", "Capaian Output"],
-        ["import", "Data & Impor"]
-    ].filter(([id]) => id !== "import" || canImport);
+        ["monitoring", "Monitoring Satker"],
+        ["freshness", "Pembaruan Data"]
+    ].filter(([id]) => !["monitoring", "freshness"].includes(id) || central);
+    if (!tabs.some(([id]) => id === state.tab)) state.tab = "overview";
     const I = (n) => "<svg aria-hidden=\"true\"><use href=\"#i-" + n + "\"/></svg>";
     const H = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
         "&": "&amp;",
@@ -62,10 +88,30 @@ function createExplorer(root) {
         year: "numeric",
         timeZone: "UTC"
     }) : "Belum tersedia";
-    const getCutoff = () => state.version === "asof" ? B.endMonth(state.year, state.month) : state.version;
-    const getData = () => B.reconcile(D, state.year, state.unit, getCutoff(), state.basis, state.type);
+    const typeName = (type) => ({ pusat: "Pusat", sentra: "Sentra", sentra_terpadu: "Sentra Terpadu", sekretariat: "Sekretariat", direktorat: "Direktorat" })[type] ?? type;
+    const allowedSatkers = () => D.workUnits.filter((unit) => state.type === "all" || unit.type === state.type);
+    const scopedSatkers = () => allowedSatkers().filter((unit) => !state.satkers.length || state.satkers.includes(unit.code));
+    const scopeIds = () => {
+        const codes = new Set(scopedSatkers().map((unit) => unit.code));
+        return D.units.filter((unit) => codes.has(unit.ownerCode)).map((unit) => unit.id);
+    };
+    const getCutoff = () => state.version === "asof" ? B.endMonth(state.year, 12) : state.version;
+    const reportCutoff = (month) => {
+        const date = B.endMonth(state.year, month || 12);
+        return state.aligned && getCutoff() < date ? getCutoff() : date;
+    };
+    const getData = (cutoff = getCutoff()) => B.reconcile(D, state.year, scopeIds(), cutoff, state.basis, "all", {
+        financial: reportCutoff(state.month), output: reportCutoff(state.outputMonth),
+        exactFinancial: state.exact && !!state.month && !state.aligned,
+        exactOutput: state.exact && !!state.outputMonth && !state.aligned
+    });
     const unitName = (id) => D.units.find((u) => u.id === id)?.name || id;
-    const scopeName = () => state.unit === "all" ? state.type === "all" ? "Seluruh unit ilustrasi" : state.type : unitName(state.unit);
+    const scopeName = () => {
+        const selected = scopedSatkers();
+        if (selected.length === 1) return selected[0].short_name || selected[0].name;
+        if (!state.satkers.length && state.type === "all") return "Seluruh satker aktif";
+        return selected.length + " satker";
+    };
     const card = (title, sub, icon, body, extra = "", tone = "") => "<section class=\"card\"><div class=\"card-head\"><div class=\"title-icon\"><span class=\"tile-icon " + tone + "\">" + I(icon) +
         "</span><div><h2>" +
         H(title) +
@@ -76,9 +122,9 @@ function createExplorer(root) {
         "</div>" +
         body +
         "</section>";
-    const metric = (label, value, sub = "", color = "", icon = "info") => "<div class=\"metric\"><div class=\"label\">" + H(label) + I(icon) + "</div><div class=\"value " + color + "\">" + H(value) + "</div><small>" +
+    const metric = (label, value, sub = "", color = "", icon = "info", extra = "") => "<div class=\"metric\"><div class=\"label\">" + H(label) + I(icon) + "</div><div class=\"value " + color + "\">" + H(value) + "</div><small>" +
         H(sub) +
-        "</small></div>";
+        "</small>" + extra + "</div>";
     const badge = (s, t = "") => "<span class=\"badge " + t + "\">" + H(s) + "</span>";
     const notice = (s, t = "") => "<div class=\"notice " + t + "\">" + I(t === "error" ? "alert" : "info") + "<span>" + H(s) + "</span></div>";
     const progress = (p) => "<div class=\"progress-inline\"><div class=\"progress\"><span style=\"width:" + Math.max(0, Math.min(100, p ?? 0)) +
@@ -87,23 +133,51 @@ function createExplorer(root) {
         "</span></div>";
     const options = (arr, v) => arr.map(([val, label]) => "<option value=\"" + H(val) + "\" " + (String(val) === String(v) ? "selected" : "") + ">" + H(label) + "</option>").join("");
     const empty = (msg = "Belum ada data untuk filter ini.") => "<div class=\"empty\">" + I("inbox") + H(msg) + "</div>";
-    const fmtVersions = (d) => d.coverage.filter((x) => x.allocation).length + "/" + d.selected.length + " unit";
     function allDates() {
-        return [...new Set(D.allocations.filter((x) => x.year === state.year && (state.unit === "all" || x.unit === state.unit) && (state.type === "all" || D.units.find((u) => u.id === x.unit)?.type === state.type) && x.status === "published").map((x) => x.date))].sort().reverse();
+        const ids = new Set(scopeIds());
+        return [...new Set(D.allocations.filter((x) => x.year === state.year && ids.has(x.unit) && x.status === "published").map((x) => x.date))].sort().reverse();
     }
     function setFilters() {
-        const years = new Set([...D.allocations, ...D.realizations, ...D.outputs, ...D.plans].map(batch => batch.year));
-        $("taYear").innerHTML = options([...years].sort((a, b) => b - a).map(y => [y, "TA " + y]), state.year);
-        $("taType").innerHTML = options([["all", "Semua jenis"], ...new Set(D.units.map((u) => u.type))].map((x) => Array.isArray(x) ? x : [x, x]), state.type);
-        const allowed = D.units.filter((u) => state.type === "all" || u.type === state.type);
-        if (state.unit !== "all" && !allowed.some((u) => u.id === state.unit)) state.unit = "all";
-        $("taScope").innerHTML = options([["all", "Seluruh unit ilustrasi"], ...allowed.map((u) => [u.id, u.name])], state.unit);
-        $("taPeriod").innerHTML = options(B.months.map((s, i) => [i + 1, s]), state.month);
-        const dates = allDates().filter((x) => x <= B.endMonth(state.year, state.month));
-        if (state.version !== "asof" && !dates.includes(state.version)) state.version = "asof";
-        $("taVersion").innerHTML = options([["asof", "Versi berlaku pada periode"], ...dates.map((date) => [date, (state.unit === "all" ? "Snapshot " : D.allocations.find((a) => a.year === state.year && a.date === date && a.unit === state.unit)?.label + " · ") +
-            fmtDate(date)])], state.version);
-        $("taContext").textContent = scopeName() + " · TA " + state.year + " · Cutoff " + fmtDate(getCutoff()) + " · FA " + state.basis;
+        $("taYear").innerHTML = options(years.map((year) => [year, "TA " + year]), state.year);
+        const types = new Set(D.workUnits.map((unit) => unit.type));
+        if (!types.has(state.type)) state.type = "all";
+        $("taType").innerHTML = options([["all", "Semua jenis"], ...[...types].map((type) => [type, typeName(type)])], state.type);
+        const allowed = allowedSatkers();
+        state.satkers = [...new Set(state.satkers)].filter((code) => allowed.some((unit) => unit.code === code));
+        if (!central && state.satkers.length > 1) state.satkers = state.satkers.slice(0, 1);
+        renderScopeOptions();
+        $("taScopeSummary").textContent = scopeName();
+        const periods = [[0, "Terbaru per satker"], ...B.months.map((label, index) => [index + 1, label])];
+        $("taPeriod").innerHTML = options(periods, state.month);
+        $("taOutputPeriod").innerHTML = options(periods, state.outputMonth);
+        const dates = allDates();
+        if (!dates.includes(state.version)) state.version = "asof";
+        $("taVersion").innerHTML = options([["asof", "Terbaru per satker"], ...dates.map((date) => [date, fmtDate(date)])], state.version);
+        $("taAligned").checked = state.aligned;
+        $("taExact").checked = state.exact;
+        $("taContext").textContent = scopeName() + " · TA " + state.year + " · " +
+            (state.version === "asof" ? "DIPA terbaru" : "DIPA per " + fmtDate(state.version)) +
+            " · FA " + (state.month ? B.months[state.month - 1] : "terbaru") +
+            " · Output " + (state.outputMonth ? B.months[state.outputMonth - 1] : "terbaru");
+        const url = new URL(location.href);
+        for (const [key, value] of Object.entries({
+            ta: state.year, jenis: state.type === "all" ? "" : state.type,
+            satker: state.satkers.join(",") || "all", fa: state.month, output: state.outputMonth,
+            revisi: state.version === "asof" ? "" : state.version, tab: state.tab,
+            selaras: Number(state.aligned), cutoff: Number(state.exact), basis: state.basis === defaultBasis ? "" : state.basis
+        })) {
+            if (value) url.searchParams.set(key, value);
+            else url.searchParams.delete(key);
+        }
+        history.replaceState(null, "", url);
+    }
+    function renderScopeOptions() {
+        const query = $("taScopeSearch").value.trim().toLowerCase();
+        const units = allowedSatkers().filter((unit) => (unit.code + " " + unit.name + " " + (unit.short_name || "")).toLowerCase().includes(query));
+        return $("taScope").innerHTML = '<button type="button" class="btn small" data-act="clear-scope">Semua satker dalam jenis ini</button>' +
+            (units.length ? units.map((unit) => '<label class="inline-check"><input type="' + (central ? "checkbox" : "radio") +
+                '" name="budget-satker" value="' + H(unit.code) + '"' + (state.satkers.includes(unit.code) ? " checked" : "") +
+                '> ' + H(unit.code + " · " + (unit.short_name || unit.name)) + '</label>').join("") : empty("Satker tidak ditemukan."));
     }
     function render() {
         setFilters();
@@ -115,7 +189,7 @@ function createExplorer(root) {
             label +
             "</button>").join("");
         const history = state.version !== "asof" ? "<div class=\"history-strip\">" + I("clock") + " Menampilkan snapshot historis per " + H(fmtDate(getCutoff())) +
-            " · data setelah tanggal ini tidak dicampur.<button class=\"btn small\" data-act=\"latest\">Kembali ke periode</button></div>" : "";
+            " · periode sumber mengikuti filter laporan.<button class=\"btn small\" data-act=\"latest\">Pakai DIPA terbaru</button></div>" : "";
         const map = {
             overview,
             pm: pmPage,
@@ -123,19 +197,21 @@ function createExplorer(root) {
             history: historyPage,
             detail: detailPage,
             output: outputPage,
-            import: importPage
+            monitoring: (data) => monitoringPage(data, false),
+            freshness: (data) => monitoringPage(data, true)
         };
         $("taPanel").setAttribute("aria-labelledby", "ta-tab-" + state.tab);
         $("taPanel").innerHTML = history + map[state.tab](d);
-        if (state.tab === "import") bindImport();
     }
     function summary(d) {
-        const t = d.totals;
-        return "<div class=\"grid4\">" + metric("Pagu awal", short(t.initial), "DIPA awal tahun anggaran", "", "file") +
-            metric("Pagu revisi", short(t.pagu), "Versi berlaku · " + fmtVersions(d), "", "chart") +
-            metric("Blokir", short(t.blokir), "Data blokir alokasi (simulasi)", "purple", "shield") +
-            metric("Realisasi", short(t.real), pc(pct(t.real, t.pagu)) + " dari pagu · " + state.basis, "blue", "check") +
-            "</div>";
+        const units = monitorData(d), totals = executiveTotals(units);
+        const coverage = (index) => totals.coverage[index] + "/" + units.length + " satker";
+        return '<div class="grid4">' +
+            metric("Pagu awal", short(totals.initial), coverage(0), "", "file") +
+            metric("Pagu revisi", short(totals.pagu), coverage(0), "", "chart") +
+            metric("Blokir", short(totals.blocked), coverage(0), "purple", "shield") +
+            metric("Realisasi", short(totals.real), coverage(1) + " · " + state.basis, "blue", "check") +
+            '</div>';
     }
     function coverage(d) {
         const a = d.coverage.filter((x) => x.allocation).length, f = d.coverage.filter((x) => x.fa).length, b = d.rows.filter((x) => x.mismatch).length, u = d.coverage.reduce((s, x) => s + x.unmatched, 0), missing = d.rows.filter((x) => x.real === null).length;
@@ -149,36 +225,153 @@ function createExplorer(root) {
             (u ? " " + u + " item FA belum terpetakan." : "") +
             (negative ? " " + negative + " item memiliki sisa bruto negatif." : ""), b || u || missing || negative ? "warn" : "");
     }
+    const monitorData = (data) => {
+        const latestFixtureMonth = simulation && state.year === 2026 ? 11 :
+            !simulation && state.year === new Date().getFullYear() ? new Date().getMonth() + 1 : 12;
+        return workUnitMonitoring(D, data, state.year, {
+            fa: reportCutoff(state.month || latestFixtureMonth),
+            output: reportCutoff(state.outputMonth || latestFixtureMonth)
+        }, state.maxAge);
+    };
+    function freshnessSummary(units) {
+        const total = units.length;
+        const count = (predicate) => units.filter(predicate).length + "/" + total;
+        return '<div class="grid3">' +
+            metric("ADK dipublikasikan", count((unit) => unit.datasets[0].published)) +
+            metric("FA dipublikasikan", count((unit) => unit.datasets[1].published)) +
+            metric("Output dipublikasikan", count((unit) => unit.datasets[2].published)) +
+            metric("Data perlu pembaruan", count((unit) => unit.datasets.some((source) => source.stale))) +
+            metric("Menunggu validasi", count((unit) => unit.datasets.some((source) => source.status === "Menunggu Validasi"))) +
+            metric("Sumber belum lengkap", count((unit) => unit.completeness < 3)) + '</div>';
+    }
     function overview(d) {
-        const t = d.totals;
-        return "<div class=\"stack\">" + summary(d) + coverage(d) + "<div class=\"grid2\">" +
-            card("Kondisi anggaran", "Alokasi, realisasi dan ruang sisa bruto", "chart", "<div class=\"card-body bar-section\">" +
-            [
-            ["Pagu revisi", t.pagu],
-            ["Pagu setelah blokir (indikatif)", t.effective],
-            ["Realisasi", t.real],
-            ["Sisa anggaran bruto", t.sisa]
-        ].map(([label, n]) => "<div><div class=\"bar-label\"><b>" + label + "</b><span>" + money(n) + "</span></div><div class=\"progress " +
-            (label === "Realisasi" ? "blue" : "") +
-            "\"><span style=\"width:" +
-            Math.max(0, Math.min(100, pct(n, t.pagu) || 0)) +
-            "%\"></span></div></div>").join("") +
-            "<small>Sisa bruto = pagu revisi − realisasi. Bukan dana bebas; blokir, lock dan komitmen perlu diperiksa.</small></div>") +
-            card("Rencana penarikan dana", "RPD kumulatif hingga cutoff", "calendar", "<div class=\"card-body bar-section\"><div class=\"bar-label\"><b>Rencana kumulatif</b><b>" + short(d.planned) +
-            "</b></div><div class=\"progress\"><span style=\"width:" +
-            Math.max(0, Math.min(100, pct(d.planned, t.pagu) || 0)) +
-            "%\"></span></div><div class=\"bar-label\"><b>Realisasi kumulatif</b><b>" +
-            short(t.real) +
-            "</b></div><div class=\"progress blue\"><span style=\"width:" +
-            Math.max(0, Math.min(100, pct(t.real, t.pagu) || 0)) +
-            "%\"></span></div><div class=\"sum-row\"><span>Selisih terhadap rencana</span><b>" +
-            short(t.real == null || d.planned == null ? null : t.real - d.planned) +
-            "</b></div><button class=\"btn\" data-tab=\"output\">Lihat capaian output " +
-            I("chevron") +
-            "</button></div>", "", "blue") +
-            "</div>" +
-            unitTable(d) +
-            "</div>";
+        const units = monitorData(d), totals = executiveTotals(units);
+        const coverageText = (index) => totals.coverage[index] + "/" + units.length + " satker" +
+            (totals.coverage[index] < units.length ? " · Cakupan parsial" : "");
+        const dates = (index) => [...new Set(units.flatMap((unit) => unit.datasets[index].dates))].sort().map(fmtDate).join(", ") || "—";
+        const outputs = new Map();
+        for (const row of d.outputs) {
+            const key = JSON.stringify([row.roKey ?? [row.ro, row.name], row.name, row.measure]);
+            if (!outputs.has(key)) outputs.set(key, []);
+            outputs.get(key).push(row);
+        }
+        return '<div class="stack">' +
+            notice("FA " + dates(1) + " · Output " + dates(2) + " · Data efektif terakhir " +
+                fmtDate(units.map((unit) => unit.updated).filter(Boolean).sort().at(-1))) +
+            '<div class="grid4">' +
+            metric("Pagu awal", short(totals.initial), coverageText(0), "", "file") +
+            metric("Pagu terpilih", short(totals.pagu), coverageText(0), "", "chart") +
+            metric("Perubahan pagu", short(totals.change), "Dari pagu awal", totals.change < 0 ? "red" : "", "clock") +
+            metric("Realisasi " + state.basis, short(totals.real), coverageText(1), "blue", "check") +
+            metric("Penyerapan", pc(pct(totals.applicableReal, totals.applicablePagu)), (state.basis === "FA Detail" ? "Pagu eFA · " : "") + coverageText(2), "blue", "check") +
+            metric("Sisa anggaran bruto", short(totals.gross), (state.basis === "FA Detail" ? "Sisa sumber eFA · " : "") + coverageText(2), totals.gross < 0 ? "red" : "", "table") +
+            metric("Anggaran terblokir", short(totals.blocked), coverageText(0), "purple", "shield") +
+            metric("Sisa tidak terblokir", "—", "Menunggu rekonsiliasi blokir dengan realisasi", "", "shield") +
+            '</div><div class="grid2">' + composition(units) + trendCard() + '</div>' +
+            card("Target dan capaian output", "Dikelompokkan berdasarkan indikator dan satuan yang cocok.", "check",
+                outputs.size ? table(["Output", "TVRO", "RVRO", "Capaian volume", "Cakupan"], [...outputs.values()].map((rows) => {
+                    const target = B.allOrNull(rows, "target"), actual = B.allOrNull(rows, "actual");
+                    const covered = new Set(rows.map((row) => D.units.find((unit) => unit.id === row.unit)?.ownerCode)).size;
+                    return [H(rows[0].name + " · " + rows[0].measure), N(target), N(actual), pc(pct(actual, target)), covered + "/" + units.length + " satker"];
+                })) : empty(), '<button class="btn small" data-tab="output">Lihat capaian output</button>') +
+            freshnessSummary(units) +
+            card("Versi efektif per satker", "Tanggal efektif DIPA dan laporan dalam cakupan filter.", "calendar",
+                units.length ? table(["Satker", "Revisi", "FA", "Output"], units.map((unit) => [
+                    H(unit.short_name || unit.name), effectiveRevision(unit), dateList(unit.datasets[1].dates), dateList(unit.datasets[2].dates)
+                ])) : empty()) +
+            '</div>';
+    }
+    const dateList = (dates) => dates.length ? H(dates.map(fmtDate).join(", ")) : "—";
+    const effectiveRevision = (unit) => [...new Set(unit.datasets[0].snapshots.map((entry) => entry.label + " · " + fmtDate(entry.date)))].map(H).join("<br>") || "—";
+    const table = (heads, rows) => '<div class="table-scroll"><table><thead><tr>' + heads.map((head) => '<th scope="col">' +
+        H(head) + '</th>').join("") + '</tr></thead><tbody>' + rows.map((row) => '<tr>' + row.map((cell) => '<td>' +
+        cell + '</td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+
+    function composition(units) {
+        const groups = new Map();
+        for (const unit of units.filter((item) => item.pagu != null)) {
+            for (const row of unit.rows.filter((item) => item.pagu != null)) {
+                const code = row.type || row.account?.slice(0, 2) || "Lainnya";
+                if (!groups.has(code)) groups.set(code, []);
+                groups.get(code).push(row);
+            }
+        }
+        const total = B.allOrNull([...groups.values()].flat(), "pagu");
+        const colors = ["#3e6e56", "#78a098", "#57788b", "#9b81a3", "#a3af86", "#c0d1c0"];
+        let start = 0;
+        const segments = [];
+        const rows = [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([code, lines], index) => {
+            const color = colors[index % colors.length], pagu = B.allOrNull(lines, "pagu");
+            const portion = pct(pagu, total) ?? 0;
+            const comparable = lines.filter((row) => row.real != null);
+            const real = B.allOrNull(comparable, "real"), remaining = B.allOrNull(comparable, "sisa");
+            if (portion > 0) segments.push(color + " " + start + "% " + (start + portion) + "%");
+            start += portion;
+            return ['<button class="tree-btn positive" data-category="' + H(code) + '"><i style="background:' + color +
+                '"></i>' + H(code + " · " + (typeNames[code] || "Lainnya")) + '</button>', short(pagu), short(real), short(remaining), pc(portion)];
+        });
+        return card("Komposisi belanja", "Realisasi dan sisa dihitung dari baris yang memiliki pasangan FA.", "chart",
+            rows.length ? '<div class="composition">' + (segments.length ? '<div class="budget-donut" aria-hidden="true" style="--segments:' +
+                segments.join(",") + '"></div>' : "") + table(["Jenis belanja", "Pagu", "FA", "Sisa", "% Pagu"], rows) + '</div>' : empty());
+    }
+    function trendCard() {
+        const end = Number(reportCutoff(state.month).slice(5, 7));
+        const points = monthlyTrend(D, state.year, scopeIds(), state.basis, "all", end)
+            .filter((point) => point.financial <= reportCutoff(state.month));
+        const max = Math.max(1, ...points.map((point) => point.real ?? 0));
+        const xy = (point, index) => [18 + index * 264 / Math.max(1, end - 1), 104 - 88 * point.real / max];
+        const path = points.map((point, index) => point.real == null ? "" :
+            (index && points[index - 1].real != null && points[index - 1].included.join() === point.included.join() ? "L" : "M") + xy(point, index).join(" ")).join(" ");
+        const plot = points.some((point) => point.real != null) ?
+            '<svg class="budget-trend" viewBox="0 0 300 120" role="img" aria-label="Tren realisasi kumulatif"><path d="M18 104H282" class="axis"/><path d="' +
+            path + '" class="trend-line"/>' + points.map((point, index) => point.real == null ? "" :
+                '<circle cx="' + xy(point, index)[0] + '" cy="' + xy(point, index)[1] + '" r="2.5"><title>' +
+                H(B.months[index] + " · " + short(point.real)) + '</title></circle>').join("") + '</svg>' : "";
+        return card("Tren realisasi bulanan", "Pergerakan dihitung antar-snapshot kumulatif dengan cakupan unit yang sama.", "chart",
+            plot + table(["Periode", "Kumulatif", "Pergerakan", "Unit data"], points.map((point, index) =>
+                [H(B.months[index]), short(point.real), short(point.movement), N(point.included.length)])));
+    }
+    function filteredMonitoring(units) {
+        const query = state.monitorQuery.trim().toLowerCase();
+        const sorters = {
+            code: (a, b) => a.code.localeCompare(b.code),
+            pagu: (a, b) => (b.pagu ?? -Infinity) - (a.pagu ?? -Infinity),
+            complete: (a, b) => a.completeness - b.completeness
+        };
+        return units.filter((unit) => [unit.code, unit.name, unit.short_name].join(" ").toLowerCase().includes(query))
+            .sort((a, b) => sorters[state.monitorSort](a, b) || sorters.code(a, b));
+    }
+    function monitoringPage(d, freshness) {
+        const all = monitorData(d), selected = filteredMonitoring(all);
+        const size = 10, last = Math.max(1, Math.ceil(selected.length / size));
+        state.monitorPage = Math.min(state.monitorPage, last);
+        const controls = '<div class="tools"><input id="monitorQuery" type="search" aria-label="Cari satker" placeholder="Cari kode atau nama satker" value="' +
+            H(state.monitorQuery) + '"><select id="monitorSort" aria-label="Urutkan satker">' +
+            options([["code", "Kode satker"], ["pagu", "Pagu tertinggi"], ["complete", "Data paling tidak lengkap"]], state.monitorSort) +
+            '</select>' + (freshness ? '<select id="maxAge" aria-label="Ambang pembaruan">' +
+                options([30, 45, 60, 90].map((days) => [days, "Ambang " + days + " hari"]), state.maxAge) + '</select>' : "") + '</div>';
+        const rows = selected.slice((state.monitorPage - 1) * size, state.monitorPage * size).map((unit) => {
+            const link = '<button class="tree-btn positive" data-satker="' + H(unit.code) + '"><b>' + H(unit.short_name || unit.name) +
+                '</b><small>' + H(unit.code + " · " + typeName(unit.type)) + '</small></button>';
+            if (freshness) return [link, ...unit.datasets.map((source) => badge(source.status, source.status === "Dipublikasikan" ? "" : "neutral") +
+                '<small>' + dateList(source.dates) + '</small>' +
+                (source.batch ? '<small>' + H("Batch " + fmtDate(source.batch.date) + " · " + (source.batch.issues?.join(" · ") || source.batch.status)) + '</small>' : "")),
+                unit.completeness + "/3"];
+            return [link, N(unit.initial), N(unit.pagu), N(unit.real), pc(pct(unit.real, unit.faPagu ?? unit.pagu)),
+                N(unit.faBalance ?? (unit.pagu == null || unit.real == null ? null : unit.pagu - unit.real)), N(unit.blocked), effectiveRevision(unit),
+                dateList(unit.datasets[1].dates), dateList(unit.datasets[2].dates), unit.completeness + "/3", H(fmtDate(unit.updated))];
+        });
+        const footer = '<div class="table-foot"><span>' + selected.length + ' satker · Halaman ' + state.monitorPage + ' dari ' + last +
+            '</span><div class="filter-actions"><button class="btn small" data-monitor-page="' + (state.monitorPage - 1) + '"' +
+            (state.monitorPage === 1 ? ' disabled' : '') + '>Sebelumnya</button><button class="btn small" data-monitor-page="' + (state.monitorPage + 1) + '"' +
+            (state.monitorPage === last ? ' disabled' : '') + '>Berikutnya</button></div></div>';
+        return '<div class="stack">' + (freshness ? freshnessSummary(all) : "") +
+            card(freshness ? "Monitoring pembaruan data" : "Pemantauan dan perbandingan satker",
+                freshness ? "Kelengkapan dihitung dari ADK, FA, dan output. Umur laporan mengikuti periode masing-masing sumber." :
+                    "Gunakan filter satker untuk membandingkan satuan kerja. Klik nama untuk membuka ikhtisar.", "users",
+                controls + (rows.length ? table(freshness ? ["Satker", "ADK", "FA Detail", "Output", "Kelengkapan"] :
+                    ["Satker", "Pagu awal", "Pagu terpilih", "Realisasi", "Serapan", "Sisa bruto", "Blokir", "Revisi", "Periode FA", "Periode output", "Kelengkapan", "Data efektif terakhir"], rows) :
+                    empty("Tidak ada satker yang cocok.")) + footer) + '</div>';
     }
     function unitTable(d) {
         return card("Ringkasan per unit kerja", "Klik unit untuk menelusuri rincian alokasi dan realisasi", "users", ("<div class=\"table-scroll\"><table><thead><tr><th>Unit kerja</th><th>Jenis</th>" +
@@ -205,7 +398,7 @@ function createExplorer(root) {
         }).join("") +
             "</tbody></table></div><div class=\"table-foot\"><span>" +
             d.selected.length +
-            " unit kerja terpilih</span><span>Pagu ilustrasi · Satker DIPA dari master PIT</span></div>");
+            " unit kerja terpilih</span><span>Satker DIPA dari master PIT</span></div>");
     }
     function pmPage(d) {
         const complete = d.pm.length === d.selected.length;
@@ -234,9 +427,96 @@ function createExplorer(root) {
         "53": "Belanja Modal",
         "57": "Belanja Bantuan Sosial"
     };
+    const basisButtons = () => '<div class="seg">' + basisOptions.map((basis) => '<button data-basis="' +
+        H(basis) + '" class="' + (state.basis === basis ? "active" : "") + '">' + H(basis) + '</button>').join("") + '</div>';
+    const accountProgress = (totals) => totals.paidShare == null ? "—" :
+        progress(totals.paidShare) + '<small>Dari pagu ' + H(totals.paidShareBasis) + '</small>';
+    function accountTreeRows(nodes) {
+        return nodes.map((node) => {
+            const accounts = node.rows;
+            const atAccount = node.depth === dims.length - 2;
+            const open = state.expanded.get("compare:" + node.id) ??
+                (state.level >= 0 && (node.depth < 1 || (node.depth < 4 && node.depth < state.level) || (accounts.length <= 250 && !!state.query)));
+            const totals = accountTotals(accounts);
+            const canExpand = !atAccount || accounts.some((account) => account.items.length || account.reports.length);
+            const period = atAccount ? [...new Set(accounts.flatMap((account) => account.reports.map((row) => row.date)))].map(fmtDate).join(", ") : "";
+            const difference = totals.pagu != null && totals.paguReference != null && totals.matched === accounts.length ?
+                totals.paguReference - totals.pagu : null;
+            const sourceLabel = totals.matched === accounts.length ? "Jalur cocok" :
+                totals.matched ? totals.matched + "/" + accounts.length + " jalur cocok" :
+                    totals.allocated && totals.reported ? "Jalur perlu diperiksa" : totals.reported ? "eFA saja" : "ADK saja";
+            const toggle = canExpand ? '<button class="tree-btn ' + (open ? "open" : "") + '" data-node="' +
+                H("compare:" + node.id) + '" aria-label="' + H((open ? "Tutup " : "Buka ") + node.prefix + " " + node.code) +
+                '" aria-expanded="' + Boolean(open) + '">' + I("chevron") + '</button>' : '<span class="account-tree-spacer"></span>';
+            const source = atAccount ?
+                '<div class="account-notes"><b>' + H(sourceLabel) + '</b>' + (period ? '<small>' + H(period) + '</small>' : "") +
+                (difference ? '<small>Selisih pagu eFA − ADK ' + H(money(difference)) + '</small>' : "") + '</div>' :
+                '<small>' + H(sourceLabel) + '</small>';
+            const amount = (value) => '<td class="right num">' + N(value) + '</td>';
+            const items = atAccount && open ? accounts.flatMap((account) => account.items).map((item) =>
+                '<tr class="account-item"><td><div class="tree-cell" style="padding-left:112px">' + I("file") +
+                '<div><small>Item ADK</small><span class="tree-name">' + H(item.item || item.id) + '</span></div></div></td>' +
+                amount(item.pagu) + '<td class="right">—</td><td class="right">—</td><td>—</td><td class="right">—</td>' +
+                '<td><small>Realisasi di tingkat akun</small></td></tr>').join("") : "";
+            const report = atAccount && open && totals.reported ? '<tr class="account-source-detail"><td colspan="7"><div style="padding-left:112px">' +
+                '<b>Menurut laporan eFA</b> · Lock ' + H(money(totals.lock)) +
+                ' · Sisa sumber ' + H(money(totals.reportedBalance)) + '</div></td></tr>' : "";
+            return '<tr class="group account-depth-' + node.depth + '"><td><div class="tree-cell" style="padding-left:' +
+                node.depth * 14 + 'px">' + toggle + '<div><span class="tree-code">' + H(node.prefix + " " + node.code) +
+                '</span><b class="tree-name">' + H(node.name) + '</b></div></div></td>' +
+                amount(totals.pagu) + amount(totals.paguReference) + amount(totals.real) +
+                '<td>' + accountProgress(totals) + '</td>' +
+                amount(totals.balance) + '<td>' + source + '</td></tr>' +
+                (atAccount ? report + items : open ? accountTreeRows(node.children()) : "");
+        }).join("");
+    }
+    function matchingAccountRows(accounts) {
+        const query = state.query.trim().toLowerCase();
+        if (!query) return accounts;
+        return accounts.filter((row) => [...dims.slice(0, -1).flatMap(([key, label]) => [row[key], row[label]]),
+            ...row.items.map((item) => item.item)].some((value) => String(value ?? "").toLowerCase().includes(query)));
+    }
+    function accountReportPage(d) {
+        const accounts = compareAccounts(d.rows, d.accountReports);
+        const total = accountTotals(accounts);
+        const rows = matchingAccountRows(accounts);
+        const controls = '<div class="tools"><input id="query" type="search" aria-label="Cari struktur akun" placeholder="Cari kode, akun, atau item…" value="' +
+            H(state.query) + '"><button class="btn small" data-act="account-collapse">Tutup semua</button>' +
+            '<button class="btn small" data-act="account-expand">Buka sampai RO</button>' +
+            '<span class="muted tiny">' + N(rows.length) + ' jalur akun</span></div>';
+        const sources = total.allocated && total.reported ?
+            total.matched + ' dari ' + accounts.length + ' jalur akun terpasangkan. Penyerapan memakai pagu eFA jika pasangan ADK belum lengkap. Sisa bruto ADK hanya tampil saat seluruh jalur cocok.' :
+            total.reported ? 'Tersedia eFA pada TA ini. Penyerapan memakai pagu laporan eFA.' :
+                'Tersedia alokasi ADK pada cakupan ini. Realisasi memerlukan eFA pada tahun yang sama.';
+        return '<div class="stack account-comparison">' + financialYearNotice() +
+            '<div class="grid4">' +
+            metric("Pagu ADK", short(total.pagu), N(total.allocated) + " jalur akun") +
+            metric("Pagu menurut eFA", short(total.paguReference), N(total.reported) + " jalur akun") +
+            metric("Realisasi kumulatif", short(total.real), total.paidShare == null ? "Penyerapan belum tersedia" : "", "blue", "chart",
+                total.paidShare == null ? "" : '<div class="metric-absorption">' + accountProgress(total) + '</div>') +
+            metric("Sisa menurut eFA", short(total.reportedBalance), "Lock eFA " + short(total.lock)) + '</div>' +
+            card("Struktur anggaran dan realisasi", "Telusuri satker, program, kegiatan, KRO, RO, komponen, subkomponen, akun, dan item ADK.", "table",
+                controls + notice(sources) +
+                (rows.length ? '<div class="table-scroll account-comparison-scroll"><table class="tree-table"><thead><tr>' +
+                    '<th scope="col">Struktur anggaran</th><th scope="col" class="right">Pagu ADK</th><th scope="col" class="right">Pagu eFA</th>' +
+                    '<th scope="col" class="right">Realisasi</th><th scope="col">Penyerapan</th><th scope="col" class="right">Sisa bruto ADK</th>' +
+                    '<th scope="col">Cakupan</th></tr></thead><tbody>' + accountTreeRows(groupTree(rows)) + '</tbody></table></div>' :
+                    empty(state.query.trim() ? "Tidak ada struktur yang cocok." : "Belum ada data terbit pada cakupan ini.")), basisButtons()) +
+            '</div>';
+    }
+    function financialYearNotice() {
+        const otherYear = financialYears.find((year) => year !== state.year);
+        if (simulation || D.realizations.length || !otherYear) return "";
+        const url = new URL(location.href);
+        url.searchParams.set("ta", otherYear);
+        for (const key of ["basis", "fa", "revisi", "selaras", "cutoff"]) url.searchParams.delete(key);
+        return '<div class="notice">' + I("info") + '<div>Belum ada laporan realisasi terbit untuk TA ' + H(state.year) +
+            '. <a class="positive strong" href="' + H(url.href) + '">Buka realisasi TA ' + H(otherYear) + '</a></div></div>';
+    }
     function budgetPage(d) {
+        if (state.basis === "FA Detail") return accountReportPage(d);
         const t = d.totals, types = [...new Set(d.rows.map((r) => r.type || r.account?.slice(0, 2) || "Lainnya"))];
-        return "<div class=\"stack\"><div class=\"grid4\">" + metric("Pagu revisi", short(t.pagu), "Alokasi bruto", "", "chart") +
+        return "<div class=\"stack\">" + financialYearNotice() + "<div class=\"grid4\">" + metric("Pagu revisi", short(t.pagu), "Alokasi bruto", "", "chart") +
             metric("Realisasi", short(t.real), pc(pct(t.real, t.pagu)) + " penyerapan", "blue", "check") +
             metric("Sisa bruto", short(t.sisa), "Pagu revisi − realisasi", "", "table") +
             metric("Lock pagu", short(t.lock), "Dilaporkan sumber FA; bukan blokir", "purple", "shield") +
@@ -260,10 +540,7 @@ function createExplorer(root) {
                 progress(pct(v("real"), v("pagu"))) +
                 "</td></tr>";
         }).join("") +
-            "</tbody></table></div>", "<div class=\"seg\"><button data-basis=\"SP2D\" class=\"" + (state.basis === "SP2D" ? "active" : "") +
-            "\">SP2D</button><button data-basis=\"Akrual\" class=\"" +
-            (state.basis === "Akrual" ? "active" : "") +
-            "\">Akrual</button></div>", "blue") +
+            "</tbody></table></div>", basisButtons(), "blue") +
             unitTable(d) +
             "</div>";
     }
@@ -287,26 +564,30 @@ function createExplorer(root) {
             "</details>";
     }
     function historyPage(d) {
-        const dates = allDates().filter((x) => x <= B.endMonth(state.year, state.month)), t = d.totals;
+        const dates = allDates(), t = d.totals;
         const items = dates.map((date) => ({
             date,
-            cur: B.reconcile(D, state.year, state.unit, date, state.basis, state.type),
-            a: D.allocations.filter((x) => x.year === state.year && x.date === date && (state.unit === "all" || x.unit === state.unit) && (state.type === "all" || D.units.find((u) => u.id === x.unit)?.type === state.type))
+            cur: getData(date),
+            a: D.allocations.filter((x) => x.year === state.year && x.date === date && scopeIds().includes(x.unit) && x.status === "published")
         }));
         return "<div class=\"stack\"><div class=\"grid4\">" + metric("Pagu awal", short(t.initial), "Baseline Januari", "", "file") +
             metric("Pagu revisi", short(t.pagu), "Snapshot terpilih", "", "chart") +
             metric("Perubahan bersih", short(t.change), "Terhadap DIPA awal", t.change < 0 ? "red" : "", "clock") +
             metric("Blokir", short(t.blokir), "Pada snapshot terpilih", "purple", "shield") +
             "</div>" +
+            (dates.length > 1 ? card("Bandingkan snapshot", "Pilih dua tanggal dari cakupan satker yang sama.", "clock",
+                '<div class="tools"><label>Versi awal<select id="revisionFrom">' + options(dates.map((date) => [date, fmtDate(date)]), dates[1]) +
+                '</select></label><label>Versi pembanding<select id="revisionTo">' + options(dates.map((date) => [date, fmtDate(date)]), dates[0]) +
+                '</select></label><button class="btn" data-act="compare-selected">Bandingkan</button></div>') : "") +
             card("Riwayat perubahan anggaran", "Pilih tanggal untuk melihat snapshot historis semua unit atau satu satker.", "clock", "<div class=\"timeline\">" +
             items.map((x, i) => {
             const prev = items[i + 1]?.cur.totals.pagu ?? null;
             const now = x.cur.totals.pagu;
             const diff = prev == null || now == null ? null : now - prev;
-            const reason = state.unit === "all" ? x.a.length + " unit memperbarui versi" : x.a[0]?.reason;
+            const reason = scopeIds().length !== 1 ? x.a.length + " unit memperbarui versi" : x.a[0]?.reason;
             const references = x.a.map((ref) => revisionInfo(ref)).join("");
             return "<div class=\"revision " + (x.date === getCutoff() ? "active" : "") + "\"><i class=\"dot\"></i><div><h3>" +
-                H(state.unit === "all" ? i === items.length - 1 ? "DIPA awal" : "Snapshot perubahan anggaran" : x.a[0]?.label || "Revisi") +
+                H(scopeIds().length !== 1 ? i === items.length - 1 ? "Versi pertama tercatat" : "Snapshot perubahan anggaran" : x.a[0]?.label || "Revisi") +
                 " " +
                 (i === 0 ? badge("Terbaru", "") : badge("Riwayat", "neutral")) +
                 "</h3><small>" +
@@ -332,7 +613,7 @@ function createExplorer(root) {
                 (i < items.length - 1 ? "<button class=\"btn small\" data-compare=\"" + H(x.date) + "|" + H(items[i + 1].date) + "\">Bandingkan versi</button>" : "") +
                 "</div></div>";
         }).join("") +
-            "</div>", canImport ? "<button class=\"btn small\" data-kind=\"allocation\">" + I("upload") + " Impor versi</button>" : "") +
+            "</div>", importLink("Impor versi")) +
             notice("Riwayat menyimpan snapshot utuh, bukan menimpa data sebelumnya. Pada seluruh unit, snapshot berarti versi terakhir masing-masing unit yang berlaku pada tanggal tersebut.") +
             "</div>";
     }
@@ -400,12 +681,28 @@ function createExplorer(root) {
                 depth,
                 prefix,
                 rows: rs,
-                children: groupTree(rs, depth + 1, id)
+                children: () => groupTree(rs, depth + 1, id)
             };
         });
     }
+    const explorerDimensions = [
+        ["program", "Program"], ["activity", "Kegiatan"], ["kro", "KRO"], ["ro", "RO"],
+        ["component", "Komponen"], ["subcomponent", "Subkomponen"], ["account", "Akun"], ["fund", "Sumber dana"]
+    ];
+    function explorerFilters(d) {
+        let rows = d.rows.filter((row) => state.account === "all" || row.type === state.account);
+        const selectors = explorerDimensions.map(([field, label]) => {
+            const codes = [...new Set(rows.map((row) => row[field]).filter(Boolean))].sort();
+            const selected = state.dimensions[field];
+            if (selected && !codes.includes(selected)) delete state.dimensions[field];
+            if (state.dimensions[field]) rows = rows.filter((row) => row[field] === selected);
+            return '<label>' + label + '<select data-dimension="' + field + '">' +
+                options([["", "Semua"], ...codes.map((code) => [code, code])], state.dimensions[field]) + '</select></label>';
+        });
+        return { rows, selectors: selectors.join("") };
+    }
     function filtered(d) {
-        return d.rows.filter((r) => (state.account === "all" || r.type === state.account) && (!state.query || [
+        return explorerFilters(d).rows.filter((r) => (!state.query || [
             "unitName",
             "program",
             "programName",
@@ -426,8 +723,8 @@ function createExplorer(root) {
     }
     function detailRows(nodes) {
         return nodes.map((node) => {
-            const v = (k) => B.allOrNull(node.rows, k), isLeaf = node.depth === dims.length - 1, open = state.expanded.get(node.id) ?? (node.depth < state.level || !!state.query);
-            const allowChildren = !isLeaf && node.children.length > 0;
+            const v = (k) => B.allOrNull(node.rows, k), isLeaf = node.depth === dims.length - 1, open = state.expanded.get(node.id) ?? (node.depth < Math.min(state.level, node.rows.length <= 500 ? 9 : 4) || (!!state.query && node.rows.length <= 500));
+            const allowChildren = !isLeaf;
             const cols = state.view === "allocation" ? [
                 "initial",
                 "pagu",
@@ -466,11 +763,11 @@ function createExplorer(root) {
                 cols.map((k) => "<td class=\"right num\" title=\"" + H(money(v(k))) + "\">" + N(v(k)) + "</td>").join("") +
                 (state.view === "allocation" ? "" : "<td>" + progress(pct(v("real"), v("pagu"))) + "</td>") +
                 "</tr>" +
-                (allowChildren && open ? detailRows(node.children) : "");
+                (allowChildren && open ? detailRows(node.children()) : "");
         }).join("");
     }
     function detailPage(d) {
-        const rows = filtered(d), cols = state.view === "allocation" ? [
+        const rows = filtered(d), hierarchy = explorerFilters(d), cols = state.view === "allocation" ? [
             "initial",
             "pagu",
             "blokir"
@@ -501,12 +798,12 @@ function createExplorer(root) {
             real: "Realisasi s.d.",
             sisa: "Sisa bruto"
         };
-        const nodes = groupTree(rows, state.unit === "all" ? 0 : 1);
+        const nodes = groupTree(rows, scopeIds().length !== 1 ? 0 : 1);
         return "<div class=\"stack\">" + summary(d) + coverage(d) +
             card("Rincian anggaran dan realisasi", "Telusuri dari unit kerja hingga detail item. Klik panah untuk membuka hierarki.", "table", "<div class=\"tools\"><input id=\"query\" aria-label=\"Cari kode atau uraian\" placeholder=\"Cari kode, RO, akun atau uraian...\" value=\"" +
             H(state.query) +
             "\"><select id=\"account\" aria-label=\"Jenis belanja\">" +
-            options([["all", "Semua jenis belanja"], ...Object.entries(typeNames).map(([k, v]) => [k, k + " · " + v])], state.account) +
+            options([["all", "Semua jenis belanja"], ...[...new Set(d.rows.map((row) => row.type).filter(Boolean))].sort().map((code) => [code, code + " · " + (typeNames[code] || "Lainnya")])], state.account) +
             "</select><select id=\"level\" aria-label=\"Buka hingga tingkat\">" +
             options([
             [-1, "Tutup semua"],
@@ -514,7 +811,7 @@ function createExplorer(root) {
             [2, "Buka hingga kegiatan"],
             [4, "Buka hingga RO"],
             [7, "Buka hingga akun"],
-            [9, "Buka seluruh item"]
+            ...(rows.length <= 500 ? [[9, "Buka seluruh item"]] : [])
         ], state.level) +
             "</select><div class=\"seg push\"><button data-view=\"all\" class=\"" +
             (state.view === "all" ? "active" : "") +
@@ -522,7 +819,9 @@ function createExplorer(root) {
             (state.view === "allocation" ? "active" : "") +
             "\">Alokasi</button><button data-view=\"fa\" class=\"" +
             (state.view === "fa" ? "active" : "") +
-            "\">FA Detail</button></div></div><div class=\"table-scroll\"><table class=\"tree-table\"><thead><tr><th>Struktur anggaran</th>" +
+            "\">FA Detail</button></div></div><details class=\"explorer-filters\" " + (Object.keys(state.dimensions).length ? "open" : "") +
+            "><summary>Filter struktur dan sumber dana</summary><div>" + hierarchy.selectors + "</div></details>" +
+            "<div class=\"table-scroll\"><table class=\"tree-table\"><thead><tr><th>Struktur anggaran</th>" +
             cols.map((k) => "<th class=\"right\">" + names[k] + "</th>").join("") +
             (state.view === "allocation" ? "" : "<th>Serap</th>") +
             "</tr><tr><th>Total hasil filter</th>" +
@@ -534,12 +833,9 @@ function createExplorer(root) {
             (!rows.length ? empty("Tidak ada rincian yang cocok.") : "") +
             "</div><div class=\"table-foot\"><span>" +
             rows.length +
-            " item · kode demo · nominal dalam rupiah</span><span>FA: " +
+            " item · nominal dalam rupiah</span><span>FA: " +
             H(state.basis) +
-            "</span></div>", "<div class=\"seg\"><button data-basis=\"SP2D\" class=\"" + (state.basis === "SP2D" ? "active" : "") +
-            "\">SP2D</button><button data-basis=\"Akrual\" class=\"" +
-            (state.basis === "Akrual" ? "active" : "") +
-            "\">Akrual</button></div>") +
+            "</span></div>", basisButtons()) +
             notice("Blokir dan lock pagu adalah indikator berbeda. Sisa bruto tidak dikurangi keduanya secara otomatis karena potensi tumpang tindih. Saat data tidak lengkap, nilai ditampilkan —.") +
             "</div>";
     }
@@ -572,256 +868,9 @@ function createExplorer(root) {
         }).join("") +
             "</tbody></table>" +
             (!d.outputs.length ? empty() : "") +
-            "</div><div class=\"table-foot\">Capaian tidak diakumulasikan lintas satuan berbeda. Pagu RO ditampilkan per RO, bukan dijumlahkan per indikator.</div>", canImport ? "<button class=\"btn small\" data-kind=\"output\">" + I("upload") + " Impor output</button>" : "") +
+            "</div><div class=\"table-foot\">Capaian tidak diakumulasikan lintas satuan berbeda. Pagu RO ditampilkan per RO, bukan dijumlahkan per indikator.</div>", importLink("Impor output")) +
             notice("Target, capaian output dan capaian PM berbeda. PM tidak boleh otomatis dianggap sama dengan jumlah layanan/produk tanpa definisi indikator.") +
             "</div>";
-    }
-    const kinds = [
-        [
-            "allocation",
-            "Alokasi / Kertas kerja",
-            "CSV, XLSX, JSON terstandar",
-            "table"
-        ],
-        [
-            "fa",
-            "FA Detail",
-            "CSV, XLSX, JSON terstandar",
-            "chart"
-        ],
-        [
-            "output",
-            "Target & capaian output",
-            "CSV, XLSX, JSON terstandar",
-            "check"
-        ],
-        [
-            "plan",
-            "Rencana penarikan dana",
-            "CSV, XLSX, JSON terstandar",
-            "calendar"
-        ],
-        [
-            "adk",
-            "ADK asli",
-            "Unggah arsip · parser menunggu sampel",
-            "folder"
-        ],
-        [
-            "dipa",
-            "DIPA / dokumen revisi",
-            "PDF · arsip sumber",
-            "file"
-        ]
-    ];
-    function defaultMeta() {
-        return {
-            unit: state.unit === "all" ? D.units[0].id : state.unit,
-            year: state.year,
-            date: state.kind === "allocation" ? state.year + "-12-01" : B.endMonth(state.year, state.month),
-            label: "Revisi 03",
-            reason: "Impor demonstrasi",
-            basis: "SP2D"
-        };
-    }
-    function importPage(d) {
-        const m = state.importMeta || defaultMeta();
-        const kind = state.kind, isRaw = kind === "adk" || kind === "dipa";
-        return "<div class=\"stack\"><div class=\"section-head\"><div><h2>Data dan Impor</h2><p>Unggah sumber, periksa hasil validasi, lalu simpan snapshot ke data prototipe.</p></div>" +
-            (canDownload && !isRaw ? "<button class=\"btn\" data-act=\"template\">" + I("download") + " Unduh template CSV</button>" : "") +
-            "</div>" +
-            card("Pilih sumber data", "Satu jenis data, satu unit, satu tahun dan satu tanggal berlaku/periode.", "upload", "<div class=\"card-body\"><div class=\"upload-options\">" +
-            kinds.map(([key, name, desc, icon]) => "<button class=\"upload-kind " + (kind === key ? "active" : "") + "\" data-kind=\"" + key + "\">" + I(icon) + "<div><b>" + H(name) +
-            "</b><small>" +
-            H(desc) +
-            "</small></div></button>").join("") +
-            "</div></div>") +
-            "<div class=\"import-grid\">" +
-            card("Unggah file", "Tidak ada unggahan ke server dalam demo ini.", "inbox", "<div class=\"card-body\"><div id=\"drop\" class=\"drop\">" + I("upload") + "<b>Tarik file atau pilih dari perangkat</b><small>" +
-            H(isRaw ? "Berkas asli disimpan sementara sebagai arsip, tanpa ekstraksi angka." : "CSV / XLSX (sheet pertama) / JSON · header template PIT") +
-            "</small><input type=\"file\" id=\"inputFile\" aria-label=\"Pilih file\" accept=\"" +
-            (kind === "dipa" ? ".pdf" : kind === "adk" ? ".adk,.zip,.rar,.s25,.s26,.s27,.s24,.sakti,.bin" : ".csv,.xlsx,.json") +
-            "\"></div><div id=\"preview\" class=\"preview\" aria-live=\"polite\"></div></div>") +
-            card("Identitas data", "Metadata diperlukan untuk menjaga histori dan pemisahan sumber.", "form", "<div class=\"card-body\"><div class=\"form-grid\"><label class=\"wide\">Unit kerja<select id=\"impUnit\">" +
-            options(D.units.map((u) => [u.id, u.name]), m.unit) +
-            "</select></label><label>Tahun anggaran<select id=\"impYear\">" +
-            options([
-            2025,
-            2026,
-            2027
-        ].map((y) => [y, y]), m.year) +
-            "</select></label><label>" +
-            H(kind === "allocation" || isRaw ? "Tanggal berlaku / dokumen" : "Periode akhir bulan") +
-            "<input id=\"impDate\" type=\"date\" value=\"" +
-            H(m.date) +
-            "\"></label>" +
-            (kind === "allocation" || isRaw ? "<label class=\"wide\">Nama dokumen / revisi<input id=\"impLabel\" value=\"" + H(m.label) +
-            "\" maxlength=\"120\"></label><label class=\"wide\">Catatan perubahan<input id=\"impReason\" value=\"" +
-            H(m.reason) +
-            "\" maxlength=\"500\"></label>" : "") +
-            (kind === "fa" ? "<label class=\"wide\">Basis laporan<select id=\"impBasis\">" + options([["SP2D", "SP2D"], ["Akrual", "Akrual"]], m.basis) + "</select></label>" : "") +
-            "</div><div class=\"dialog-actions\">" +
-            (canDownload && !isRaw ? "<button class=\"btn\" data-act=\"template\">" + I("download") + " Template</button>" : "") +
-            "<button class=\"btn\" data-act=\"cancel-import\">Batal</button><button class=\"btn primary\" id=\"validateImport\" disabled>" +
-            I("check") +
-            " Validasi</button></div></div>") +
-            "</div>" +
-            card("Riwayat impor dan arsip", "Batch data yang ditambahkan dalam sesi prototipe ini.", "clock", "<div class=\"table-scroll\"><table><thead><tr><th>Nama file</th><th>Jenis</th><th>Unit</th><th>Tanggal</th><th>Baris</th><th>Status</th></tr></thead><tbody>" +
-            D.batches.map((b) => "<tr><td>" + H(b.file) + "</td><td>" + H(kinds.find((k) => k[0] === b.kind)?.[1] || b.kind) + "</td><td>" + H(unitName(b.unit)) + "</td><td>" +
-            fmtDate(b.date) +
-            "</td><td>" +
-            N(b.rows) +
-            "</td><td>" +
-            badge(b.status, b.kind === "adk" ? "purple" : "") +
-            (canDownload && files.has(b.id) ? " <button class=\"btn small\" data-download-doc=\"" + H(b.id) + "\" aria-label=\"Unduh arsip\">" + I("download") + "</button>" : "") +
-            "</td></tr>").join("") +
-            "</tbody></table>" +
-            (!D.batches.length ? empty("Belum ada berkas yang diimpor. Coba template atau sampel dari ZIP.") : "") +
-            "</div><div class=\"table-foot\"><span>Prototipe in-memory; muat ulang halaman akan menghapus impor.</span>" +
-            (canDownload ? "<button class=\"btn small\" data-act=\"json\">" + I("download") + " Ekspor data JSON</button>" : "") +
-            "</div>") +
-            notice("ADK asli belum didekode karena belum tersedia sampel resmi. Untuk angka alokasi, gunakan hasil ekspor kertas kerja atau Quick Report ADK yang dipetakan ke template; FA Detail juga perlu pemetaan kolom asli sebelum bisa diimpor langsung.", "warn") +
-            "</div>";
-    }
-    function getMeta() {
-        return {
-            unit: $("impUnit").value,
-            year: Number($("impYear").value),
-            date: $("impDate").value,
-            label: $("impLabel")?.value || "",
-            reason: $("impReason")?.value || "",
-            basis: $("impBasis")?.value || "SP2D"
-        };
-    }
-    async function selectFile(f) {
-        if (!canImport) return;
-        const request = ++selection;
-        state.pending = null;
-        const preview = $("preview"), button = $("validateImport");
-        button.disabled = true;
-        if (!f) return;
-        if (!f.size || f.size > 15 * 1024 * 1024) {
-            preview.innerHTML = notice("File kosong atau lebih besar dari 15 MB.", "error");
-            return;
-        }
-        const kind = state.kind;
-        preview.innerHTML = notice("Membaca berkas...");
-        try {
-            let rows = null;
-            const ext = f.name.split(".").pop().toLowerCase();
-            if (kind === "dipa" && ext !== "pdf") throw Error("Pilih PDF DIPA.");
-            if (kind === "adk" && !/^(adk|zip|rar|s\d{2}|sakti|bin)$/.test(ext)) throw Error("Pilih ADK atau arsip yang dikenali.");
-            if (kind === "dipa") {
-                const header = new TextDecoder().decode(await f.slice(0, 5).arrayBuffer());
-                if (header !== "%PDF-") throw Error("Isi berkas bukan PDF valid.");
-            }
-            if (kind !== "adk" && kind !== "dipa") {
-                if (ext === "csv") rows = B.parseCSV(await f.text());
-                else if (ext === "json") {
-                    const parsed = JSON.parse(await f.text());
-                    rows = Array.isArray(parsed) ? parsed : parsed.rows;
-                } else if (ext === "xlsx") rows = await readXlsx(f);
-                else throw Error("Gunakan CSV, XLSX, atau JSON.");
-                if (!Array.isArray(rows) || !rows.length || rows.length > 2e4) throw Error("Data tidak tersedia atau melebihi batas.");
-            }
-            if (request !== selection || state.tab !== "import" || state.kind !== kind || $("preview") !== preview) return;
-            state.pending = {
-                file: f,
-                rows,
-                kind,
-                checked: null
-            };
-            preview.innerHTML = "<h3>" + H(f.name) + "</h3><small>" + Math.ceil(f.size / 1024) + " KB · " +
-                (rows ? rows.length + " baris terbaca" : "Arsip sumber, tanpa ekstraksi angka") +
-                "</small>" +
-                (rows ? previewRows(rows) : "");
-            button.disabled = false;
-        } catch (e) {
-            if (request === selection && $("preview") === preview) preview.innerHTML = notice(e.message, "error");
-        }
-    }
-    function previewRows(rows) {
-        const keys = Object.keys(rows[0] || {}).slice(0, 8);
-        return "<div class=\"table-scroll\"><table><thead><tr>" + keys.map((k) => "<th>" + H(k) + "</th>").join("") + "</tr></thead><tbody>" +
-            rows.slice(0, 5).map((r) => "<tr>" + keys.map((k) => "<td>" + H(r?.[k]) + "</td>").join("") + "</tr>").join("") +
-            "</tbody></table></div><small>Pratinjau maksimal 5 baris, 8 kolom.</small>";
-    }
-    function bindImport() {
-        const picker = $("inputFile"), drop = $("drop");
-        picker.addEventListener("change", () => selectFile(picker.files[0]));
-        drop.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            drop.classList.add("drag");
-        });
-        drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
-        drop.addEventListener("drop", (e) => {
-            e.preventDefault();
-            drop.classList.remove("drag");
-            selectFile(e.dataTransfer.files[0]);
-        });
-        $("validateImport").addEventListener("click", validateImp);
-    }
-    function validateImp() {
-        const p = state.pending;
-        if (!p || p.kind !== state.kind || !canImport) return;
-        const m = getMeta();
-        state.importMeta = m;
-        try {
-            const validated = B.validateImport(D, p.kind, m, p.rows, p.file.name);
-            p.checked = {
-                meta: m,
-                validated
-            };
-            $("preview").innerHTML = "<h3>" + H(p.file.name) + "</h3>" +
-                notice(validated ? validated.rows.length + " baris lolos validasi struktur." : "Berkas siap diarsipkan. Tidak digunakan sebagai sumber angka.") +
-                (validated?.issues?.length ? notice(validated.issues.slice(0, 5).join(" · "), "warn") : "") +
-                (validated ? previewRows(validated.rows) : "") +
-                "<div class=\"dialog-actions\"><button class=\"btn primary\" data-act=\"commit-import\">" +
-                (validated ? "Simpan snapshot demo" : "Simpan arsip demo") +
-                "</button></div>";
-        } catch (e) {
-            p.checked = null;
-            $("preview").innerHTML = notice(e.message, "error") + "<small>Perbaiki metadata atau gunakan template. Tidak ada data tersimpan.</small>";
-        }
-    }
-    function commitImp() {
-        const p = state.pending;
-        if (!canImport || !p?.checked || p.kind !== state.kind) return;
-        try {
-            const m = getMeta();
-            if (JSON.stringify(m) !== JSON.stringify(p.checked.meta)) throw Error("Metadata berubah. Validasi ulang terlebih dahulu.");
-            if (p.rows) {
-                B.publish(D, p.kind, m, p, p.file.name);
-            } else {
-                B.validateImport(D, p.kind, m, null, p.file.name);
-                const id = "demo-" + (D.batches.length + 1);
-                files.set(id, p.file);
-                D.documents.push({
-                    id,
-                    ...m,
-                    kind: p.kind,
-                    file: p.file.name,
-                    size: p.file.size,
-                    status: p.kind === "adk" ? "pending_parser" : "archived"
-                });
-                D.batches.push({
-                    id,
-                    kind: p.kind,
-                    unit: m.unit,
-                    year: m.year,
-                    date: m.date,
-                    file: p.file.name,
-                    rows: 0,
-                    status: p.kind === "adk" ? "Perlu parser" : "Arsip demo"
-                });
-            }
-            toast("Data tersimpan dalam sesi demo.");
-            state.pending = null;
-            state.importMeta = null;
-            render();
-        } catch (e) {
-            $("preview").innerHTML = notice(e.message, "error");
-        }
     }
     function toast(s) {
         $("taToast").textContent = s;
@@ -837,28 +886,35 @@ function createExplorer(root) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 2e3);
     }
-    function template() {
-        if (!canDownload || !B.schemas[state.kind]) return;
-        const kind = state.kind;
-        const list = D[{
-            allocation: "allocations",
-            fa: "realizations",
-            output: "outputs",
-            plan: "plans"
-        }[kind]];
-        if (!list.length) return;
-        const s = list[0];
-        const keys = [...new Set([...B.schemas[kind].required, ...B.schemas[kind].numeric])];
-        saveBlob(new Blob([B.csv(s.rows, keys)], { type: "text/csv;charset=utf-8" }), "template-PIT-" + kind + ".csv");
-        toast("Template demo siap diunduh.");
-    }
-    function exportJSON() {
-        if (!canDownload) return;
-        saveBlob(new Blob([JSON.stringify(D, null, 2)], { type: "application/json" }), "PIT-budget-demo.json");
-    }
     function exportActive() {
         if (!canDownload) return;
-        const d = getData(), r = state.tab === "output" ? d.outputs : state.tab === "pm" ? d.pm : state.tab === "detail" ? filtered(d) : d.rows, keys = state.tab === "output" ? [
+        const d = getData();
+        if (state.tab === "budget" && state.basis === "FA Detail") {
+            const rows = matchingAccountRows(compareAccounts(d.rows, d.accountReports)).map((account) => {
+                const totals = accountTotals([account]);
+                return { ...account, period: account.reports.map((report) => report.date).join(", "),
+                    balance: totals.balance, paidShare: totals.paidShare, paidShareBasis: totals.paidShareBasis, matched: account.matched ? "Ya" : "Tidak" };
+            });
+            if (!rows.length) return toast("Tidak ada data untuk diunduh.");
+            const fields = ["unit", "period", "program", "activity", "kro", "ro", "component", "subcomponent",
+                "account", "accountName", "pagu", "paguReference", "real", "paidShare", "paidShareBasis", "balance", "lock", "reportedBalance", "matched"];
+            saveBlob(new Blob([B.csv(rows, fields)], { type: "text/csv;charset=utf-8" }), "PIT-perbandingan-akun-" + state.year + ".csv");
+            return;
+        }
+        if (["monitoring", "freshness"].includes(state.tab)) {
+            const rows = filteredMonitoring(monitorData(d)).map((unit) => ({
+                kode: unit.code, satker: unit.name, jenis: unit.type, pagu_awal: unit.initial,
+                pagu: unit.pagu, realisasi: unit.real, blokir: unit.blocked, sumber_terbit: unit.completeness,
+                status_adk: unit.datasets[0].status, status_fa: unit.datasets[1].status, status_output: unit.datasets[2].status,
+                tanggal_adk: unit.datasets[0].dates.join(", "), tanggal_fa: unit.datasets[1].dates.join(", "),
+                periode_output: unit.datasets[2].dates.join(", ")
+            }));
+            if (!rows.length) return toast("Tidak ada data untuk diunduh.");
+            saveBlob(new Blob([B.csv(rows, Object.keys(rows[0]))], { type: "text/csv;charset=utf-8" }),
+                (simulation ? "PIT-Simulasi-" : "PIT-") + state.tab + "-" + state.year + ".csv");
+            return;
+        }
+        const r = state.tab === "output" ? d.outputs : state.tab === "pm" ? d.pm : state.tab === "detail" ? filtered(d) : d.rows, keys = state.tab === "output" ? [
             "unit",
             "unitName",
             "ro",
@@ -917,7 +973,8 @@ function createExplorer(root) {
         $("taModal").showModal();
     }
     function compareDates(a, b) {
-        const old = B.reconcile(D, state.year, state.unit, b, state.basis, state.type), cur = B.reconcile(D, state.year, state.unit, a, state.basis, state.type), union = new Map();
+        if (a === b) return toast("Pilih dua tanggal yang berbeda.");
+        const old = getData(b), cur = getData(a), union = new Map();
         for (const r of old.rows) union.set(r.key, {
             old: r,
             cur: null
@@ -997,31 +1054,61 @@ function createExplorer(root) {
     }
     function resetTree() {
         state.expanded.clear();
-        state.level = state.unit === "all" ? 0 : 3;
+        state.level = scopeIds().length !== 1 ? 0 : 3;
         state.query = "";
     }
     function switchTab(key) {
         if (!tabs.some((t) => t[0] === key)) return;
         clearTimeout(typingTimer);
         state.tab = key;
-        state.pending = null;
         render();
     }
     for (const [id, control] of Object.entries({
         year: "taYear",
         type: "taType",
-        unit: "taScope",
+        outputMonth: "taOutputPeriod",
         month: "taPeriod",
         version: "taVersion"
     })) $(control).addEventListener("change", (e) => {
         const v = e.target.value;
-        state[id] = id === "year" || id === "month" ? Number(v) : v;
-        if (id !== "version") {
+        state[id] = ["year", "month", "outputMonth"].includes(id) ? Number(v) : v;
+        if (id === "year" && !simulation) {
+            const url = new URL(location.href);
+            url.searchParams.set("ta", state.year);
+            url.searchParams.delete("revisi");
+            location.assign(url);
+            return;
+        }
+        if (id === "year" || id === "type") {
             state.version = "asof";
             resetTree();
         }
-        state.pending = null;
-        state.importMeta = null;
+        render();
+    });
+    $("taScopeSearch").addEventListener("input", renderScopeOptions);
+    $("taScope").addEventListener("change", ({ target }) => {
+        if (target.name !== "budget-satker") return;
+        const code = target.value;
+        state.satkers = central ? (target.checked ? [...state.satkers, code] : state.satkers.filter((item) => item !== code)) : [code];
+        state.monitorPage = 1;
+        resetTree();
+        render();
+        if (central) [...$("taScope").querySelectorAll("input")].find((input) => input.value === code)?.focus();
+        else $("taScopePicker").open = false;
+    });
+    $("taAligned").addEventListener("change", ({ target }) => {
+        state.aligned = target.checked;
+        render();
+    });
+    $("taExact").addEventListener("change", ({ target }) => {
+        state.exact = target.checked;
+        render();
+    });
+    $("taReset").addEventListener("click", () => {
+        Object.assign(state, { year: simulation ? years[0] : loadedYear, type: "all", satkers: defaultScope(), month: 0, outputMonth: 0,
+            version: "asof", aligned: false, exact: false, basis: defaultBasis, account: "all", dimensions: {}, monitorPage: 1 });
+        $("taScopeSearch").value = "";
+        resetTree();
         render();
     });
     $("taDownload")?.addEventListener("click", exportActive);
@@ -1035,7 +1122,7 @@ function createExplorer(root) {
             return;
         }
         if (ds.unit) {
-            state.unit = ds.unit;
+            state.satkers = [D.units.find((unit) => unit.id === ds.unit)?.ownerCode].filter(Boolean);
             state.type = "all";
             state.version = "asof";
             resetTree();
@@ -1044,6 +1131,10 @@ function createExplorer(root) {
         }
         if (ds.basis) {
             state.basis = ds.basis;
+            if (ds.basis === "FA Detail" && state.tab === "detail") {
+                switchTab("budget");
+                return;
+            }
             render();
             return;
         }
@@ -1071,45 +1162,72 @@ function createExplorer(root) {
             compareDates(...ds.compare.split("|"));
             return;
         }
-        if (ds.kind && canImport && kinds.some(([key]) => key === ds.kind)) {
-            state.kind = ds.kind;
-            state.pending = null;
-            state.importMeta = null;
-            switchTab("import");
+        if (ds.satker) {
+            state.satkers = [ds.satker];
+            state.type = "all";
+            switchTab("overview");
             return;
         }
-        if (ds.downloadDoc && canDownload) {
-            const f = files.get(ds.downloadDoc);
-            if (f) saveBlob(f, f.name);
+        if (ds.category) {
+            state.account = ds.category;
+            switchTab("detail");
+            return;
+        }
+        if (ds.monitorPage) {
+            state.monitorPage = Number(ds.monitorPage);
+            render();
             return;
         }
         switch (ds.act) {
+            case "clear-scope":
+                state.satkers = [];
+                state.monitorPage = 1;
+                resetTree();
+                render();
+                $("taScopePicker").open = false;
+                $("taScopeSummary").focus();
+                break;
+            case "compare-selected":
+                compareDates($("revisionTo").value, $("revisionFrom").value);
+                break;
             case "latest":
                 state.version = "asof";
                 render();
                 break;
+            case "account-collapse":
+                state.expanded.clear();
+                state.level = -1;
+                render();
+                root.querySelector('[data-act="account-collapse"]')?.focus();
+                break;
+            case "account-expand":
+                state.expanded.clear();
+                state.level = 4;
+                render();
+                root.querySelector('[data-act="account-expand"]')?.focus();
+                break;
             case "close-modal":
                 $("taModal").close();
-                break;
-            case "template":
-                template();
-                break;
-            case "json":
-                exportJSON();
-                break;
-            case "commit-import":
-                commitImp();
-                break;
-            case "cancel-import":
-                state.pending = null;
-                state.importMeta = null;
-                render();
                 break;
         }
     });
     root.addEventListener("change", (e) => {
+        if (e.target.dataset.dimension) {
+            const field = e.target.dataset.dimension;
+            if (e.target.value) state.dimensions[field] = e.target.value;
+            else delete state.dimensions[field];
+            const index = explorerDimensions.findIndex(([key]) => key === field);
+            for (const [key] of explorerDimensions.slice(index + 1)) delete state.dimensions[key];
+            render();
+            root.querySelector('[data-dimension="' + field + '"]')?.focus();
+        }
         if (e.target.id === "account") {
             state.account = e.target.value;
+            render();
+        }
+        if (e.target.id === "monitorSort" || e.target.id === "maxAge") {
+            state[e.target.id] = e.target.id === "maxAge" ? Number(e.target.value) : e.target.value;
+            state.monitorPage = 1;
             render();
         }
         if (e.target.id === "level") {
@@ -1117,18 +1235,26 @@ function createExplorer(root) {
             state.expanded.clear();
             render();
         }
-        if (e.target.id.startsWith("imp") && state.pending?.checked) {
-            state.pending.checked = null;
-            $("preview").innerHTML = notice("Metadata berubah. Validasi ulang.", "warn");
-        }
     });
     let typingTimer;
     root.addEventListener("input", (e) => {
+        if (e.target.id === "monitorQuery") {
+            const value = e.target.value;
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                state.monitorQuery = value;
+                state.monitorPage = 1;
+                render();
+                $("monitorQuery")?.focus();
+                $("monitorQuery")?.setSelectionRange(value.length, value.length);
+            }, 180);
+        }
         if (e.target.id === "query") {
             const value = e.target.value;
             clearTimeout(typingTimer);
             typingTimer = setTimeout(() => {
                 state.query = value;
+                if (state.tab === "budget" && state.basis === "FA Detail" && state.level < 0) state.level = 0;
                 render();
                 const field = $("query");
                 field?.focus();

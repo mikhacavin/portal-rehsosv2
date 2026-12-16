@@ -8,6 +8,8 @@ import { DC, dcRender, dcBind, dcReadable, dcVisible, dcDetail } from './modules
 import { OC, ocRender, ocBind, ocDetail } from './modules/direktori-pejabat.js';
 import { renderDashboard, dashLoadBanners, dashBindBanner } from './modules/dashboard.js';
 
+import { bindBudgetImport } from './modules/budget-import.js';
+
 let budgetExplorer;
 
 function renderCurrentPage(){
@@ -53,11 +55,14 @@ function pitRefreshClock(now=new Date()){
 }
 
 async function pitInit(){
- await pitLoad();if(PIT_PAGE==='dashboard')await dashLoadBanners();
+ if(PIT_PAGE!=='performance')await pitLoad();if(PIT_PAGE==='dashboard')await dashLoadBanners();
  render();syncSide();if(PIT_PAGE==='dashboard')dashBindBanner();
  if(PIT_PAGE==='performance'){
-  budgetExplorer=await import('./modules/target-anggaran.js');
-  budgetExplorer.bindTA();
+  bindBudgetImport();
+  if(document.querySelector('[data-budget-units]')){
+   budgetExplorer=await import('./modules/target-anggaran.js');
+   budgetExplorer.bindTA();
+  }
  }
  bindTL();bindLK();dcBind();ocBind();
  const hash=new URLSearchParams(window.location.hash.slice(1)),detail=hash.get('detail');
@@ -72,7 +77,7 @@ async function pitInit(){
  showPage(PIT_PAGE,detail);
  if(detail)window.history.replaceState(null,'',window.location.pathname+window.location.search);
 }
-pitInit().catch(console.error);window.addEventListener('pageshow',async e=>{if(e.persisted){await pitLoad();if(PIT_PAGE==='dashboard')await dashLoadBanners();pitSetAccount(pitSessionGet('pit.multi.account')||account.id);try{const saved=JSON.parse(pitSessionGet('pit.multi.unread'));if(Array.isArray(saved))pitReplaceUnread(saved)}catch{}LK.view=lkStoredView();render();renderCurrentPage()}});setInterval(pitRefreshClock,30000);window.addEventListener('focus',()=>pitRefreshClock());document.addEventListener('visibilitychange',()=>{if(!document.hidden)pitRefreshClock()});
+pitInit().catch(console.error);window.addEventListener('pageshow',async e=>{if(e.persisted){if(PIT_PAGE!=='performance')await pitLoad();if(PIT_PAGE==='dashboard')await dashLoadBanners();pitSetAccount(pitSessionGet('pit.multi.account')||account.id);try{const saved=JSON.parse(pitSessionGet('pit.multi.unread'));if(Array.isArray(saved))pitReplaceUnread(saved)}catch{}LK.view=lkStoredView();render();renderCurrentPage()}});setInterval(pitRefreshClock,30000);window.addEventListener('focus',()=>pitRefreshClock());document.addEventListener('visibilitychange',()=>{if(!document.hidden)pitRefreshClock()});
 
 
 export { render, showPage, renderCurrentPage, showDetail, pitRefreshClock, pitInit };

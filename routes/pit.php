@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Pit\Admin\RoleController;
 use App\Http\Controllers\Pit\AuthController;
-use App\Models\WorkUnit;
+use App\Http\Controllers\Pit\BudgetImportController;
 use Illuminate\Support\Facades\Route;
 
 // Prototipe: middleware auth/policy diterapkan setelah backend selesai.
@@ -17,14 +17,23 @@ Route::prefix('pit')->name('pit.')->group(function () {
         Route::view('', 'pit.pages.dashboard', ['page' => 'dashboard', 'pageTitle' => 'Dashboard'])
             ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:dashboard.view'])
             ->name('dashboard');
-        Route::get('target-anggaran', fn () => view('pit.pages.target-anggaran', [
-            'page' => 'performance',
-            'pageTitle' => 'Target dan Anggaran',
-            'workUnits' => WorkUnit::query()->where('is_active', true)->orderBy('code')
-                ->get(['code', 'short_name', 'name', 'type']),
-        ]))
+        Route::get('target-anggaran', [BudgetImportController::class, 'dashboard'])
             ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:budgets.view'])
             ->name('target-anggaran');
+
+        Route::prefix('target-anggaran/impor')->name('budget-imports.')
+            ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:budgets.view', 'pit.permission.middleware:budgets.import'])
+            ->group(function () {
+                Route::get('/', [BudgetImportController::class, 'index'])->name('index');
+                Route::post('/', [BudgetImportController::class, 'store'])->name('store');
+                Route::post('cek-berkas', [BudgetImportController::class, 'inspect'])->name('inspect');
+                Route::get('template/{kind}', [BudgetImportController::class, 'template'])
+                    ->middleware('pit.permission.middleware:budgets.download')->name('template');
+                Route::get('{batch}', [BudgetImportController::class, 'show'])->whereNumber('batch')->name('show');
+                Route::delete('{batch}', [BudgetImportController::class, 'destroy'])->whereNumber('batch')->name('destroy');
+                Route::post('{batch}/status', [BudgetImportController::class, 'transition'])->whereNumber('batch')->name('transition');
+            });
+
         Route::view('timeline', 'pit.pages.timeline', ['page' => 'timeline', 'pageTitle' => 'Timeline'])
             ->middleware(['pit.auth:web', 'pit.access', 'pit.permission.middleware:timeline.view'])
             ->name('timeline');

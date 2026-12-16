@@ -13,11 +13,11 @@
 @verbatim
 <style>
     #pit-user-form {
-        --pf-ink: #24382f;
-        --pf-muted: #68756e;
-        --pf-border: #e0e6de;
-        --pf-primary: #416f58;
-        --pf-soft: #e4eee5;
+        --pf-ink: var(--ink);
+        --pf-muted: var(--muted);
+        --pf-border: var(--border);
+        --pf-primary: var(--primary);
+        --pf-soft: var(--primary-soft);
         color: var(--pf-ink);
         min-width: 0;
         max-width: 100%;
@@ -26,9 +26,9 @@
     #pit-user-form .pf-wrap { max-width: 860px; }
     #pit-user-form .pf-back { display: inline-flex; align-items: center; gap: 6px; color: var(--pf-muted); text-decoration: none; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
     #pit-user-form .pf-back:hover { color: var(--pf-primary); }
-    #pit-user-form .pf-heading { margin: 0 0 7px; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; letter-spacing: -.9px; font-weight: 750; }
+    #pit-user-form .pf-heading { margin: 0 0 7px; font-size: clamp(24px, 3vw, 26px); line-height: 1.2; letter-spacing: -.45px; font-weight: 650; }
     #pit-user-form .pf-subtitle { color: var(--pf-muted); font-size: 14px; line-height: 1.5; margin: 0 0 24px; }
-    #pit-user-form .pf-card { background: #fff; border: 1px solid var(--pf-border); border-radius: 14px; overflow: hidden; min-width: 0; box-shadow: 0 2px 8px rgba(37,59,43,.035); }
+    #pit-user-form .pf-card { background: #fff; border: 1px solid var(--pf-border); border-radius: var(--radius); overflow: hidden; min-width: 0; box-shadow: var(--shadow); }
     #pit-user-form .pf-section { padding: 24px; border-bottom: 1px solid var(--pf-border); }
     #pit-user-form .pf-section-heading { display: flex; gap: 11px; align-items: center; margin-bottom: 18px; }
     #pit-user-form .pf-section-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; flex: 0 0 36px; background: var(--pf-soft); color: var(--pf-primary); }
@@ -36,24 +36,24 @@
     #pit-user-form .pf-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
     #pit-user-form .pf-field { min-width: 0; }
     #pit-user-form .pf-label { display: block; margin-bottom: 7px; font-weight: 600; font-size: 13px; }
-    #pit-user-form .pf-required { color: #a14b54; }
-    #pit-user-form .pf-control { width: 100%; min-width: 0; background: white; border: 1px solid #d9e2d9; border-radius: 8px; min-height: 44px; padding: 10px 12px; color: var(--pf-ink); font: inherit; font-size: 14px; }
-    #pit-user-form .pf-control:focus { outline: 2px solid #a9c1ae; outline-offset: 1px; border-color: var(--pf-primary); }
-    #pit-user-form .pf-control[aria-invalid="true"] { border-color: #b33c43; }
+    #pit-user-form .pf-required { color: var(--danger); }
+    #pit-user-form .pf-control { width: 100%; min-width: 0; background: white; border: 1px solid var(--border-strong); border-radius: 8px; min-height: 44px; padding: 10px 12px; color: var(--pf-ink); font: inherit; font-size: 14px; }
+    #pit-user-form .pf-control:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--pf-primary); }
+    #pit-user-form .pf-control[aria-invalid="true"] { border-color: var(--danger); }
     #pit-user-form .pf-help { font-size: 12px; line-height: 1.5; color: var(--pf-muted); margin: 7px 0 0; }
-    #pit-user-form .pf-error { color: #a14b54; margin: 6px 0 0; font-size: 12px; line-height: 1.4; }
-    #pit-user-form .pf-alert { margin: 0 0 16px; border-radius: 9px; padding: 12px 16px; background: #fbecec; color: #992d34; border: 1px solid #ead4d7; font-size: 13px; }
+    #pit-user-form .pf-error { color: var(--danger); margin: 6px 0 0; font-size: 12px; line-height: 1.4; }
+    #pit-user-form .pf-alert { margin: 0 0 16px; border-radius: 9px; padding: 12px 16px; background: var(--danger-soft); color: #992d34; border: 1px solid #ead4d7; font-size: 13px; }
     #pit-user-form .pf-alert ul { margin: 6px 0 0; padding-left: 18px; }
-    #pit-user-form .pf-info { margin-top: 17px; background: #f1f5ef; border: 1px solid var(--pf-border); border-radius: 8px; padding: 12px; display: flex; gap: 9px; color: #52645a; font-size: 12px; line-height: 1.5; align-items: flex-start; }
+    #pit-user-form .pf-info { margin-top: 17px; background: var(--surface-soft); border: 1px solid var(--pf-border); border-radius: 8px; padding: 12px; display: flex; gap: 9px; color: #52645a; font-size: 12px; line-height: 1.5; align-items: flex-start; }
     #pit-user-form .pf-icon { width: 18px; height: 18px; flex: 0 0 18px; display: block; }
     #pit-user-form .pf-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 17px 24px; }
     #pit-user-form .pf-actions-buttons { display: flex; align-items: center; gap: 9px; }
     #pit-user-form .pf-btn { height: 40px; padding: 0 14px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; white-space: nowrap; color: white; background: var(--pf-primary); border: 1px solid var(--pf-primary); border-radius: 8px; font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; }
-    #pit-user-form .pf-btn:hover { background: #315741; color: white; }
+    #pit-user-form .pf-btn:hover { background: var(--primary-dark); color: white; }
     #pit-user-form .pf-btn-secondary { background: #fff; color: #52645a; border-color: var(--pf-border); }
-    #pit-user-form .pf-btn-secondary:hover { background: #f1f5ef; color: var(--pf-ink); }
+    #pit-user-form .pf-btn-secondary:hover { background: var(--surface-soft); color: var(--pf-ink); }
     #pit-user-form .pf-footnote { font-size: 12px; color: var(--pf-muted); }
-    #pit-user-form .pf-back:focus-visible, #pit-user-form .pf-btn:focus-visible { outline: 2px solid #92aa94; outline-offset: 2px; }
+    #pit-user-form .pf-back:focus-visible, #pit-user-form .pf-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     @media (max-width: 640px) {
         #pit-user-form .pf-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
         #pit-user-form .pf-section, #pit-user-form .pf-actions { padding: 18px; }

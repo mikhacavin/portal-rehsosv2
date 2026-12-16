@@ -13,24 +13,24 @@
 @verbatim
 <style>
     #pit-user-access {
-        --pa-ink: #24382f; --pa-muted: #68756e; --pa-border: #e0e6de;
-        --pa-primary: #416f58; --pa-soft: #e4eee5; --pa-danger: #b33c43;
+        --pa-ink: var(--ink); --pa-muted: var(--muted); --pa-border: var(--border);
+        --pa-primary: var(--primary); --pa-soft: var(--primary-soft); --pa-danger: var(--danger);
         color: var(--pa-ink); min-width: 0; max-width: 100%;
     }
     #pit-user-access *, #pit-user-access *::before, #pit-user-access *::after { box-sizing: border-box; }
     #pit-user-access .pa-wrap { max-width: 860px; }
     #pit-user-access .pa-back { display: inline-flex; align-items: center; gap: 6px; color: var(--pa-muted); text-decoration: none; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
     #pit-user-access .pa-back:hover { color: var(--pa-primary); }
-    #pit-user-access .pa-heading { margin: 0 0 7px; font-size: clamp(24px,3vw,32px); font-weight: 750; line-height: 1.2; letter-spacing: -.9px; }
+    #pit-user-access .pa-heading { margin: 0 0 7px; font-size: clamp(24px, 3vw, 26px); font-weight: 650; line-height: 1.2; letter-spacing: -.45px; }
     #pit-user-access .pa-subtitle { color: var(--pa-muted); font-size: 14px; margin: 0 0 24px; }
-    #pit-user-access .pa-card { background: white; border: 1px solid var(--pa-border); border-radius: 14px; overflow: hidden; min-width: 0; box-shadow: 0 2px 8px rgba(37,59,43,.035); margin-bottom: 16px; }
+    #pit-user-access .pa-card { background: white; border: 1px solid var(--pa-border); border-radius: var(--radius); overflow: hidden; min-width: 0; box-shadow: var(--shadow); margin-bottom: 16px; }
     #pit-user-access .pa-identity { display: flex; align-items: center; gap: 13px; padding: 20px 24px; flex-wrap: wrap; }
-    #pit-user-access .pa-avatar { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; color: #315741; background: var(--pa-soft); border-radius: 50%; font-weight: 750; font-size: 17px; }
+    #pit-user-access .pa-avatar { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; color: var(--primary-dark); background: var(--pa-soft); border-radius: 50%; font-weight: 750; font-size: 17px; }
     #pit-user-access .pa-identity-copy { flex: 1; min-width: 150px; overflow-wrap: anywhere; }
     #pit-user-access .pa-name { font-weight: 700; font-size: 16px; }
     #pit-user-access .pa-email { color: var(--pa-muted); font-size: 13px; margin-top: 2px; }
     #pit-user-access .pa-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
-    #pit-user-access .pa-status-on { background: var(--pa-soft); color: #315741; }
+    #pit-user-access .pa-status-on { background: var(--pa-soft); color: var(--primary-dark); }
     #pit-user-access .pa-status-off { background: #eef0ec; color: #69716a; }
     #pit-user-access .pa-dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
     #pit-user-access .pa-details { margin: 0; padding: 16px 24px; border-top: 1px solid var(--pa-border); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
@@ -46,22 +46,22 @@
     #pit-user-access .pa-confirm { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; color: var(--pa-muted); flex: 1 1 240px; cursor: pointer; }
     #pit-user-access .pa-confirm input { width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 0; accent-color: var(--pa-primary); }
     #pit-user-access .pa-btn { height: 40px; border: 1px solid var(--pa-primary); border-radius: 8px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #fff; background: var(--pa-primary); cursor: pointer; }
-    #pit-user-access .pa-btn:hover { background: #315741; color: white; }
-    #pit-user-access .pa-btn-danger { border-color: #edd3d6; background: #fbecec; color: var(--pa-danger); }
+    #pit-user-access .pa-btn:hover { background: var(--primary-dark); color: white; }
+    #pit-user-access .pa-btn-danger { border-color: #edd3d6; background: var(--danger-soft); color: var(--pa-danger); }
     #pit-user-access .pa-btn-danger:hover { background: #f7dadb; color: #992d34; }
     #pit-user-access .pa-btn-secondary { background: #fff; color: var(--pa-primary); border-color: var(--pa-border); }
-    #pit-user-access .pa-btn-secondary:hover { background: #f1f5ef; color: #315741; }
+    #pit-user-access .pa-btn-secondary:hover { background: var(--surface-soft); color: var(--primary-dark); }
     #pit-user-access .pa-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
     #pit-user-access .pa-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 7px; }
     #pit-user-access .pa-required { color: var(--pa-danger); }
-    #pit-user-access .pa-control { min-width: 0; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d9e2d9; border-radius: 8px; font: inherit; font-size: 14px; color: var(--pa-ink); background: white; }
+    #pit-user-access .pa-control { min-width: 0; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; font: inherit; font-size: 14px; color: var(--pa-ink); background: white; }
     #pit-user-access .pa-control[aria-invalid="true"] { border-color: var(--pa-danger); }
     #pit-user-access .pa-help { color: var(--pa-muted); font-size: 12px; margin: 7px 0 0; line-height: 1.5; }
-    #pit-user-access .pa-info { background: #f1f5ef; border: 1px solid var(--pa-border); border-radius: 8px; padding: 12px; display: flex; align-items: flex-start; gap: 9px; color: #52645a; font-size: 12px; line-height: 1.5; }
-    #pit-user-access .pa-alert { margin-bottom: 16px; border: 1px solid #ead4d7; border-radius: 9px; background: #fbecec; color: #992d34; padding: 12px 16px; font-size: 13px; }
+    #pit-user-access .pa-info { background: var(--surface-soft); border: 1px solid var(--pa-border); border-radius: 8px; padding: 12px; display: flex; align-items: flex-start; gap: 9px; color: #52645a; font-size: 12px; line-height: 1.5; }
+    #pit-user-access .pa-alert { margin-bottom: 16px; border: 1px solid #ead4d7; border-radius: 9px; background: var(--danger-soft); color: #992d34; padding: 12px 16px; font-size: 13px; }
     #pit-user-access .pa-alert ul { padding-left: 18px; margin: 6px 0 0; }
-    #pit-user-access .pa-success { padding: 12px 16px; border: 1px solid #c9d9cb; border-radius: 9px; background: #edf5ed; color: #315741; margin-bottom: 16px; font-size: 13px; }
-    #pit-user-access .pa-control:focus-visible, #pit-user-access .pa-btn:focus-visible, #pit-user-access .pa-back:focus-visible, #pit-user-access .pa-confirm input:focus-visible { outline: 2px solid #92aa94; outline-offset: 2px; }
+    #pit-user-access .pa-success { padding: 12px 16px; border: 1px solid #c9d9cb; border-radius: 9px; background: #edf5ed; color: var(--primary-dark); margin-bottom: 16px; font-size: 13px; }
+    #pit-user-access .pa-control:focus-visible, #pit-user-access .pa-btn:focus-visible, #pit-user-access .pa-back:focus-visible, #pit-user-access .pa-confirm input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     @media (max-width: 640px) {
         #pit-user-access .pa-details, #pit-user-access .pa-grid { grid-template-columns: minmax(0,1fr); }
         #pit-user-access .pa-section, #pit-user-access .pa-identity, #pit-user-access .pa-details, #pit-user-access .pa-form-actions { padding: 18px; }

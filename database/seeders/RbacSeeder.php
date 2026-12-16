@@ -13,10 +13,10 @@ class RbacSeeder extends Seeder
     {
         DB::transaction(function () {
             $existingSuperAdmin = Role::where('slug', 'super_admin')->first();
-            if ($existingSuperAdmin && !$existingSuperAdmin->is_system) {
+            if ($existingSuperAdmin && ! $existingSuperAdmin->is_system) {
                 throw new \RuntimeException(
                     'Role slug super_admin sudah tersedia tetapi bukan system role. '
-                    . 'RbacSeeder tidak dapat dilanjutkan untuk menghindari konflik konfigurasi.'
+                    .'RbacSeeder tidak dapat dilanjutkan untuk menghindari konflik konfigurasi.'
                 );
             }
 
@@ -107,7 +107,7 @@ class RbacSeeder extends Seeder
                     'is_active' => true,
                     'permissions' => [
                         'dashboard.view',
-                        'budgets.view', 'budgets.download',
+                        'budgets.view', 'budgets.import', 'budgets.download',
                         'timeline.view',
                         'links.view',
                         'documents.view', 'documents.download',
@@ -119,7 +119,7 @@ class RbacSeeder extends Seeder
             foreach ($roleDefinitions as $roleData) {
                 $role = Role::firstOrNew(['slug' => $roleData['slug']]);
 
-                $isNewRole = !$role->exists;
+                $isNewRole = ! $role->exists;
 
                 if ($isNewRole) {
                     $role->name = $roleData['name'];
